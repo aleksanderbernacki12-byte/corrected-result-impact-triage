@@ -38,7 +38,8 @@
         }
       ]
     },
-    "source": "Synthetic demo reference interval (PROJECT_CONTEXT.md section 16)"
+    "source": "Synthetic demo reference interval (PROJECT_CONTEXT.md section 16)",
+    "unit": "mmol/L"
   },
   {
     "id": "RULE-REVIEW-CONJ-1",

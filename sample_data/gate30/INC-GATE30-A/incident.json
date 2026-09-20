@@ -1,0 +1,19 @@
+{
+  "id": "INC-GATE30-A",
+  "name": "Gate 30 A: positive calibration bias",
+  "description": "Analyzer read potassium high; true = reported - [0.3, 0.6] mmol/L.",
+  "created_at": "2026-09-20T19:58:13.174112Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-GATE30-A",
+  "method_id": null,
+  "affected_start": "2026-03-01T00:00:00Z",
+  "affected_end": "2026-03-03T00:00:00Z",
+  "correction": {
+    "type": "relative_interval",
+    "subtract_min": 0.3,
+    "subtract_max": 0.6
+  },
+  "source_document": null,
+  "source_reference": null
+}

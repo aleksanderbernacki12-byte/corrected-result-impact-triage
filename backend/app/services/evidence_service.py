@@ -3,7 +3,6 @@ import io
 import json
 
 from app.domain.models import AnalysisResult, EvidencePackage, HistoricalCase, HistoricalRule, Incident
-from app.domain.results import MaterialityResult
 
 CSV_COLUMNS = [
     "id",
@@ -22,7 +21,7 @@ CSV_COLUMNS = [
 
 
 def build_evidence_package(
-    result: MaterialityResult,
+    result: AnalysisResult,
     case: HistoricalCase,
     incident: Incident,
     rule: HistoricalRule | None,
@@ -35,19 +34,34 @@ def build_evidence_package(
         lo, hi = resolve_domain(case.original_value)
         correction_domain = {field_name: [lo, hi]}
 
+    historical_rule = None
+    if rule is not None:
+        historical_rule = {
+            "id": rule.id,
+            "version": rule.version,
+            "valid_from": rule.valid_from.isoformat(),
+            "valid_to": rule.valid_to.isoformat() if rule.valid_to is not None else None,
+            "unit": rule.unit,
+            "source": rule.source,
+            "definition": rule.definition.model_dump(mode="json"),
+        }
+
     return EvidencePackage(
         case_id=case.id,
         incident_id=incident.id,
         original={field_name: case.original_value},
         correction_domain=correction_domain,
-        historical_rule=rule.definition.model_dump(mode="json") if rule is not None else None,
+        historical_rule=historical_rule,
         historical_output=case.historical_output,
         analysis={
             "status": result.status.value,
             "reason": result.reason,
             "witness": result.witness,
             "certificate": result.certificate,
+            "evaluator": result.evaluator,
+            "evaluator_version": result.evaluator_version,
         },
+        analysis_timestamp=result.created_at,
     )
 
 

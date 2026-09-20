@@ -2,19 +2,9 @@ import { notFound } from "next/navigation";
 import { getIncident, listCasesForIncident, listResultsForIncident } from "@/lib/api";
 import { CaseFilterBar, CaseTable } from "@/components/CaseTable";
 import { buttonVariants } from "@/components/ui/button";
-import type { AnalysisResult, MaterialityStatus } from "@/lib/types";
+import type { MaterialityStatus } from "@/lib/types";
 import { MATERIALITY_STATUSES } from "@/lib/types";
-
-function latestResultByCaseId(results: AnalysisResult[]): Map<string, AnalysisResult> {
-  const map = new Map<string, AnalysisResult>();
-  for (const result of results) {
-    const existing = map.get(result.case_id);
-    if (!existing || result.created_at > existing.created_at) {
-      map.set(result.case_id, result);
-    }
-  }
-  return map;
-}
+import { latestResultByCaseId } from "@/lib/metrics";
 
 export default async function CaseListPage({ params, searchParams }: PageProps<"/incidents/[incidentId]/cases">) {
   const { incidentId } = await params;

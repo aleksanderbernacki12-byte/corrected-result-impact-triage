@@ -57,6 +57,7 @@ class HistoricalRuleORM(Base):
 
     definition: Mapped[dict] = mapped_column(JSON)
     source: Mapped[str | None] = mapped_column(String, nullable=True)
+    unit: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class AnalysisResultORM(Base):

@@ -70,6 +70,7 @@ def _rule_to_orm(rule: HistoricalRule) -> HistoricalRuleORM:
         valid_to=rule.valid_to,
         definition=rule.definition.model_dump(mode="json"),
         source=rule.source,
+        unit=rule.unit,
     )
 
 
@@ -81,6 +82,7 @@ def _rule_from_orm(orm: HistoricalRuleORM) -> HistoricalRule:
         valid_to=orm.valid_to,
         definition=orm.definition,
         source=orm.source,
+        unit=orm.unit,
     )
 
 

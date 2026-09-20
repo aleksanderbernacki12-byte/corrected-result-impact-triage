@@ -31,3 +31,5 @@ uvicorn==0.53.0
 uvloop==0.22.1
 watchfiles==1.2.0
 websockets==17.1
+hypothesis==6.168.0
+sortedcontainers==2.4.0

@@ -8,6 +8,22 @@ export interface IncidentMetrics {
   reviewCompressionRatio: number | null; // null when there's nothing to divide by yet
 }
 
+// Re-running analysis appends a fresh AnalysisResult per case rather than
+// overwriting the old one (audit history, PROJECT_CONTEXT.md section 12), so
+// any aggregate view over "current" results must dedupe to the latest result
+// per case first - otherwise totals silently inflate on every rerun and
+// drift out of sync with per-case views (Gate 30 UI integrity check).
+export function latestResultByCaseId(results: AnalysisResult[]): Map<string, AnalysisResult> {
+  const map = new Map<string, AnalysisResult>();
+  for (const result of results) {
+    const existing = map.get(result.case_id);
+    if (!existing || result.created_at > existing.created_at) {
+      map.set(result.case_id, result);
+    }
+  }
+  return map;
+}
+
 export function computeIncidentMetrics(results: AnalysisResult[]): IncidentMetrics {
   const counts: Record<MaterialityStatus, number> = {
     MATERIAL: 0,
@@ -15,9 +31,10 @@ export function computeIncidentMetrics(results: AnalysisResult[]): IncidentMetri
     INDETERMINATE: 0,
     NON_REPLAYABLE: 0,
   };
-  for (const result of results) counts[result.status] += 1;
+  const latest = latestResultByCaseId(results);
+  for (const result of latest.values()) counts[result.status] += 1;
 
-  const total = results.length;
+  const total = latest.size;
   const reviewQueue = counts.MATERIAL + counts.INDETERMINATE + counts.NON_REPLAYABLE;
   const reviewCompressionRatio = total > 0 ? 1 - reviewQueue / total : null;
 

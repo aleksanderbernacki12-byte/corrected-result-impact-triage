@@ -37,6 +37,31 @@ def _resolve_rule(case: HistoricalCase, rule_registry: dict[str, HistoricalRule]
     return rule_registry.get(case.historical_rule_id)
 
 
+def _unit_mismatch_reason(rule: HistoricalRule, case: HistoricalCase) -> str | None:
+    if rule.unit is None or case.unit is None:
+        return None
+    if rule.unit.strip().casefold() == case.unit.strip().casefold():
+        return None
+    return (
+        f"Case unit '{case.unit}' does not match historical rule '{rule.id}' unit "
+        f"'{rule.unit}'; refusing to compare across units"
+    )
+
+
+def _outside_validity_window_reason(rule: HistoricalRule, case: HistoricalCase) -> str | None:
+    if case.timestamp < rule.valid_from:
+        return (
+            f"Case timestamp {case.timestamp.isoformat()} is before rule '{rule.id}' "
+            f"became valid ({rule.valid_from.isoformat()})"
+        )
+    if rule.valid_to is not None and case.timestamp >= rule.valid_to:
+        return (
+            f"Case timestamp {case.timestamp.isoformat()} is on or after rule '{rule.id}' "
+            f"stopped being valid ({rule.valid_to.isoformat()})"
+        )
+    return None
+
+
 def _undocumented_override_reason(rule: HistoricalRule, case: HistoricalCase) -> str | None:
     label_for = getattr(rule.definition, "label_for", None)
     if label_for is None:
@@ -60,11 +85,15 @@ def analyze_case(
     rule = _resolve_rule(case, rule_registry)
 
     if rule is not None:
-        override_reason = _undocumented_override_reason(rule, case)
-        if override_reason is not None:
+        fail_closed_reason = (
+            _unit_mismatch_reason(rule, case)
+            or _outside_validity_window_reason(rule, case)
+            or _undocumented_override_reason(rule, case)
+        )
+        if fail_closed_reason is not None:
             result = MaterialityResult(
                 status=MaterialityStatus.NON_REPLAYABLE,
-                reason=override_reason,
+                reason=fail_closed_reason,
                 evaluator=DISPATCH_EVALUATOR_NAME,
                 evaluator_version=DISPATCH_EVALUATOR_VERSION,
             )

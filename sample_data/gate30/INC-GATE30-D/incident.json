@@ -1,0 +1,19 @@
+{
+  "id": "INC-GATE30-D",
+  "name": "Gate 30 D: reference interval changed mid-incident",
+  "description": "The lab widened the potassium ROUTINE upper bound from 5.0 to 5.2 mmol/L partway through the affected window; true = reported - [0.2, 0.4] mmol/L.",
+  "created_at": "2026-09-20T19:58:13.175445Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-GATE30-D",
+  "method_id": null,
+  "affected_start": "2026-03-15T00:00:00Z",
+  "affected_end": "2026-03-19T00:00:00Z",
+  "correction": {
+    "type": "relative_interval",
+    "subtract_min": 0.2,
+    "subtract_max": 0.4
+  },
+  "source_document": null,
+  "source_reference": null
+}

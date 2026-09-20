@@ -3,6 +3,7 @@ from app.domain.enums import MaterialityStatus
 from app.domain.results import MaterialityResult
 from app.domain.rules import IntervalRule
 from app.engine._formatting import format_value
+from app.engine._validation import all_finite
 
 EVALUATOR_NAME = "interval_v1"
 EVALUATOR_VERSION = "1.0.0"
@@ -23,6 +24,15 @@ def evaluate_interval(rule: IntervalRule, correction, original_input: float) -> 
         )
 
     lo, hi = correction.resolve_domain(original_input)
+
+    if not all_finite(original_input, lo, hi):
+        return MaterialityResult(
+            status=MaterialityStatus.INDETERMINATE,
+            reason="Original value or corrected domain is not a finite number (NaN/Infinity)",
+            evaluator=EVALUATOR_NAME,
+            evaluator_version=EVALUATOR_VERSION,
+        )
+
     original_label = rule.label_for(original_input)
     label_lo = rule.label_for(lo)
     label_hi = rule.label_for(hi)

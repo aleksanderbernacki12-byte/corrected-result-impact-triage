@@ -55,6 +55,7 @@ class HistoricalRule(BaseModel):
 
     definition: RuleDefinition
     source: str | None = None
+    unit: str | None = None
 
 
 class AnalysisResult(MaterialityResult):
@@ -81,3 +82,4 @@ class EvidencePackage(BaseModel):
     historical_output: str
 
     analysis: dict[str, Any]
+    analysis_timestamp: datetime

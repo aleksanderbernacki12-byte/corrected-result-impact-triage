@@ -13,6 +13,7 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 
 export function EvidencePanel({ evidence }: { evidence: EvidencePackage }) {
   const { analysis } = evidence;
+  const rule = evidence.historical_rule as { id?: string; version?: string } | null;
 
   return (
     <Card>
@@ -32,6 +33,9 @@ export function EvidencePanel({ evidence }: { evidence: EvidencePackage }) {
             label="Certificate"
             value={analysis.certificate ? <code className="text-sm">{JSON.stringify(analysis.certificate)}</code> : "—"}
           />
+          <Field label="Historical rule" value={rule ? `${rule.id} (v${rule.version})` : "—"} />
+          <Field label="Evaluator" value={`${analysis.evaluator} v${analysis.evaluator_version}`} />
+          <Field label="Analysis timestamp" value={new Date(evidence.analysis_timestamp).toLocaleString()} />
         </dl>
       </CardContent>
     </Card>

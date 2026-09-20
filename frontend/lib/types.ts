@@ -81,6 +81,7 @@ export interface HistoricalRule {
 
   definition: RuleDefinition;
   source: string | null;
+  unit: string | null;
 }
 
 export interface AnalysisResult {
@@ -111,5 +112,8 @@ export interface EvidencePackage {
     reason: string;
     witness: Record<string, unknown> | null;
     certificate: Record<string, unknown> | null;
+    evaluator: string;
+    evaluator_version: string;
   };
+  analysis_timestamp: string;
 }

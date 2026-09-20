@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from app.domain.corrections import CategoricalCorrection, IntervalCorrection
 from app.domain.enums import MaterialityStatus
 from app.domain.models import HistoricalCase, HistoricalRule, Incident
-from app.domain.results import MaterialityResult
 from app.domain.rules import ConjunctionCondition, ConjunctionRule, IntervalBand, IntervalRule
 from app.domain.models import AnalysisResult
 from app.services.evidence_service import build_evidence_package, export_results_csv
@@ -55,16 +54,27 @@ def _rule() -> HistoricalRule:
     )
 
 
-def _result(**overrides) -> MaterialityResult:
+def _result(**overrides) -> AnalysisResult:
+    """build_evidence_package() is only ever called (api/analysis.py) with a
+    persisted AnalysisResult, never a bare MaterialityResult - it needs
+    created_at for the evidence package's auditability requirements (Gate 30
+    section 6: reproduce a result without hidden application state)."""
     fields = dict(
+        id="AN-1",
+        incident_id="INC-K-001",
+        case_id="P002",
+        historical_rule_id="RULE-K-V3",
+        correction_hash="abc123",
+        created_at=datetime(2026, 1, 10, 10, 15, tzinfo=timezone.utc),
         status=MaterialityStatus.MATERIAL,
         reason="Corrected value 4.7 changes classification from 'HIGH' to 'ROUTINE'",
         witness={"potassium": 4.7},
+        certificate=None,
         evaluator="interval_v1",
         evaluator_version="1.0.0",
     )
     fields.update(overrides)
-    return MaterialityResult(**fields)
+    return AnalysisResult(**fields)
 
 
 def test_evidence_package_carries_original_value_keyed_by_the_rule_field():
@@ -86,7 +96,7 @@ def test_evidence_package_includes_the_resolved_correction_domain():
 def test_evidence_package_includes_the_historical_rule_definition():
     package = build_evidence_package(result=_result(), case=_case(), incident=_incident(), rule=_rule())
 
-    assert package.historical_rule["type"] == "interval"
+    assert package.historical_rule["definition"]["type"] == "interval"
     assert package.historical_output == "HIGH"
 
 
@@ -113,6 +123,21 @@ def test_evidence_package_handles_a_correction_without_a_numeric_domain():
     assert package.correction_domain is None
 
 
+def test_evidence_package_includes_enough_to_reproduce_the_result_without_hidden_state():
+    """Gate 30 section 6: an evidence package must carry the historical rule
+    VERSION (not just its definition), the evaluator name/version that
+    produced the result, and the analysis timestamp - without these, a
+    result can't be independently reproduced later if the rule or evaluator
+    changes."""
+    package = build_evidence_package(result=_result(), case=_case(), incident=_incident(), rule=_rule())
+
+    assert package.historical_rule["id"] == "RULE-K-V3"
+    assert package.historical_rule["version"] == "3"
+    assert package.analysis["evaluator"] == "interval_v1"
+    assert package.analysis["evaluator_version"] == "1.0.0"
+    assert package.analysis_timestamp == datetime(2026, 1, 10, 10, 15, tzinfo=timezone.utc)
+
+
 def test_evidence_package_handles_a_rule_type_without_a_field_attribute():
     # ConjunctionRule (INDETERMINATE-only, no evaluator) has no single
     # `.field` the way ThresholdRule/IntervalRule do - must fall back to the
@@ -132,7 +157,7 @@ def test_evidence_package_handles_a_rule_type_without_a_field_attribute():
     package = build_evidence_package(result=result, case=_case(), incident=_incident(), rule=conjunction_rule)
 
     assert package.original == {"K": 5.2}
-    assert package.historical_rule["type"] == "conjunction"
+    assert package.historical_rule["definition"]["type"] == "conjunction"
 
 
 # --- CSV result export (PROJECT_CONTEXT.md section 23, Phase 6) -----------

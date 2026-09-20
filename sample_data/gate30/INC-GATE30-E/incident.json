@@ -1,0 +1,19 @@
+{
+  "id": "INC-GATE30-E",
+  "name": "Gate 30 E: historical rule records lost",
+  "description": "A subset of cases have no recoverable historical decision rule.",
+  "created_at": "2026-09-20T19:58:13.175766Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-GATE30-E",
+  "method_id": null,
+  "affected_start": "2026-03-20T00:00:00Z",
+  "affected_end": "2026-03-21T00:00:00Z",
+  "correction": {
+    "type": "relative_interval",
+    "subtract_min": 0.2,
+    "subtract_max": 0.5
+  },
+  "source_document": null,
+  "source_reference": null
+}

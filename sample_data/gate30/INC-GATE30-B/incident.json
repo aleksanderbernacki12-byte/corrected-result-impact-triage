@@ -1,0 +1,19 @@
+{
+  "id": "INC-GATE30-B",
+  "name": "Gate 30 B: negative calibration bias",
+  "description": "Analyzer read potassium low; true = reported + [0.3, 0.6] mmol/L.",
+  "created_at": "2026-09-20T19:58:13.174819Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-GATE30-B",
+  "method_id": null,
+  "affected_start": "2026-03-05T00:00:00Z",
+  "affected_end": "2026-03-07T00:00:00Z",
+  "correction": {
+    "type": "relative_interval",
+    "subtract_min": -0.6,
+    "subtract_max": -0.3
+  },
+  "source_document": null,
+  "source_reference": null
+}

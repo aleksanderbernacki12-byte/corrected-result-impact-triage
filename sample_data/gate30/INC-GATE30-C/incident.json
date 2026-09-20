@@ -1,0 +1,18 @@
+{
+  "id": "INC-GATE30-C",
+  "name": "Gate 30 C: mislabeled calibrator batch (exact-value correction)",
+  "description": "A batch of calibrator material was run and reported as patient results; every affected result's true value is the calibrator's certified value, 4.00 mmol/L.",
+  "created_at": "2026-09-20T19:58:13.175135Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-GATE30-C",
+  "method_id": null,
+  "affected_start": "2026-03-10T00:00:00Z",
+  "affected_end": "2026-03-11T00:00:00Z",
+  "correction": {
+    "type": "exact",
+    "corrected_value": 4.0
+  },
+  "source_document": null,
+  "source_reference": null
+}

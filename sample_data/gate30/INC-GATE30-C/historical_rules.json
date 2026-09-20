@@ -1,0 +1,44 @@
+[
+  {
+    "id": "RULE-GATE30-C",
+    "version": "1",
+    "valid_from": "2025-01-01T00:00:00Z",
+    "valid_to": null,
+    "definition": {
+      "type": "interval",
+      "field": "potassium",
+      "bands": [
+        {
+          "label": "LOW",
+          "min": null,
+          "min_inclusive": true,
+          "max": 3.5,
+          "max_inclusive": false
+        },
+        {
+          "label": "ROUTINE",
+          "min": 3.5,
+          "min_inclusive": true,
+          "max": 5.0,
+          "max_inclusive": true
+        },
+        {
+          "label": "HIGH",
+          "min": 5.0,
+          "min_inclusive": false,
+          "max": 6.0,
+          "max_inclusive": false
+        },
+        {
+          "label": "CRITICAL",
+          "min": 6.0,
+          "min_inclusive": true,
+          "max": null,
+          "max_inclusive": true
+        }
+      ]
+    },
+    "source": null,
+    "unit": "mmol/L"
+  }
+]
