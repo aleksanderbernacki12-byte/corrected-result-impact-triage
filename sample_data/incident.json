@@ -1,0 +1,19 @@
+{
+  "id": "INC-K-001",
+  "name": "Potassium calibration bias",
+  "description": "Analyzer ANALYZER-7 produced potassium values with a positive bias for 48 hours; true potassium = reported - [0.2, 0.5] mmol/L.",
+  "created_at": "2026-09-20T15:13:59.610051Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-7",
+  "method_id": null,
+  "affected_start": "2026-01-10T00:00:00Z",
+  "affected_end": "2026-01-12T00:00:00Z",
+  "correction": {
+    "type": "relative_interval",
+    "subtract_min": 0.2,
+    "subtract_max": 0.5
+  },
+  "source_document": "Synthetic demo incident (PROJECT_CONTEXT.md section 15)",
+  "source_reference": null
+}

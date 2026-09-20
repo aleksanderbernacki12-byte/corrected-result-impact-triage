@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getIncident, listCasesForIncident, listResultsForIncident } from "@/lib/api";
+import { describeCorrection } from "@/lib/correction";
+import { runIncidentAnalysis } from "@/app/actions";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}
+
+export default async function IncidentPage({ params }: PageProps<"/incidents/[incidentId]">) {
+  const { incidentId } = await params;
+  const incident = await getIncident(incidentId);
+  if (!incident) notFound();
+
+  const [cases, results] = await Promise.all([listCasesForIncident(incidentId), listResultsForIncident(incidentId)]);
+
+  const lastAnalyzedAt = results.reduce<string | null>((latest, r) => {
+    return !latest || r.created_at > latest ? r.created_at : latest;
+  }, null);
+  const analysisStatus = lastAnalyzedAt
+    ? `Analyzed (${results.length} results, last run ${new Date(lastAnalyzedAt).toLocaleString()})`
+    : "Not yet analyzed";
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">{incident.name}</h1>
+          <p className="text-muted-foreground">{incident.id}</p>
+        </div>
+        <form action={runIncidentAnalysis}>
+          <input type="hidden" name="incidentId" value={incident.id} />
+          <Button type="submit">Run analysis</Button>
+        </form>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Incident details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Description" value={incident.description ?? "—"} />
+            <Field label="Correction domain" value={describeCorrection(incident.correction)} />
+            <Field
+              label="Affected period"
+              value={`${new Date(incident.affected_start).toLocaleString()} – ${new Date(incident.affected_end).toLocaleString()}`}
+            />
+            <Field label="Instrument" value={incident.instrument_id} />
+            <Field label="Method" value={incident.method_id ?? "—"} />
+            <Field label="Case count" value={cases.length} />
+            <Field label="Analysis status" value={analysisStatus} />
+          </dl>
+        </CardContent>
+      </Card>
+
+      <Link href={`/incidents/${incident.id}/cases`} className="text-primary hover:underline">
+        View case list ({cases.length}) →
+      </Link>
+    </div>
+  );
+}

@@ -1,0 +1,199 @@
+import csv
+import io
+from datetime import datetime, timezone
+
+from app.domain.corrections import CategoricalCorrection, IntervalCorrection
+from app.domain.enums import MaterialityStatus
+from app.domain.models import HistoricalCase, HistoricalRule, Incident
+from app.domain.results import MaterialityResult
+from app.domain.rules import ConjunctionCondition, ConjunctionRule, IntervalBand, IntervalRule
+from app.domain.models import AnalysisResult
+from app.services.evidence_service import build_evidence_package, export_results_csv
+
+
+def _incident(correction=None) -> Incident:
+    return Incident(
+        id="INC-K-001",
+        name="Potassium calibration bias",
+        analyte="K",
+        instrument_id="ANALYZER-7",
+        affected_start=datetime(2026, 1, 10, tzinfo=timezone.utc),
+        affected_end=datetime(2026, 1, 12, tzinfo=timezone.utc),
+        correction=correction or IntervalCorrection(low=4.7, high=5.0),
+    )
+
+
+def _case() -> HistoricalCase:
+    return HistoricalCase(
+        id="P002",
+        incident_id="INC-K-001",
+        patient_ref="SYN-002",
+        timestamp=datetime(2026, 1, 10, 10, 12, tzinfo=timezone.utc),
+        analyte="K",
+        original_value=5.2,
+        unit="mmol/L",
+        instrument_id="ANALYZER-7",
+        historical_rule_id="RULE-K-V3",
+        historical_output="HIGH",
+    )
+
+
+def _rule() -> HistoricalRule:
+    return HistoricalRule(
+        id="RULE-K-V3",
+        version="3",
+        valid_from=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        definition=IntervalRule(
+            field="potassium",
+            bands=[
+                IntervalBand(label="LOW", max=3.5, max_inclusive=False),
+                IntervalBand(label="ROUTINE", min=3.5, min_inclusive=True, max=5.0, max_inclusive=True),
+                IntervalBand(label="HIGH", min=5.0, min_inclusive=False, max=6.0, max_inclusive=False),
+                IntervalBand(label="CRITICAL", min=6.0, min_inclusive=True),
+            ],
+        ),
+    )
+
+
+def _result(**overrides) -> MaterialityResult:
+    fields = dict(
+        status=MaterialityStatus.MATERIAL,
+        reason="Corrected value 4.7 changes classification from 'HIGH' to 'ROUTINE'",
+        witness={"potassium": 4.7},
+        evaluator="interval_v1",
+        evaluator_version="1.0.0",
+    )
+    fields.update(overrides)
+    return MaterialityResult(**fields)
+
+
+def test_evidence_package_carries_original_value_keyed_by_the_rule_field():
+    package = build_evidence_package(result=_result(), case=_case(), incident=_incident(), rule=_rule())
+
+    assert package.case_id == "P002"
+    assert package.incident_id == "INC-K-001"
+    assert package.original == {"potassium": 5.2}
+
+
+def test_evidence_package_includes_the_resolved_correction_domain():
+    package = build_evidence_package(
+        result=_result(), case=_case(), incident=_incident(IntervalCorrection(low=4.7, high=5.0)), rule=_rule()
+    )
+
+    assert package.correction_domain == {"potassium": [4.7, 5.0]}
+
+
+def test_evidence_package_includes_the_historical_rule_definition():
+    package = build_evidence_package(result=_result(), case=_case(), incident=_incident(), rule=_rule())
+
+    assert package.historical_rule["type"] == "interval"
+    assert package.historical_output == "HIGH"
+
+
+def test_evidence_package_includes_the_analysis_outcome():
+    package = build_evidence_package(result=_result(), case=_case(), incident=_incident(), rule=_rule())
+
+    assert package.analysis["status"] == "MATERIAL"
+    assert package.analysis["witness"] == {"potassium": 4.7}
+
+
+def test_evidence_package_handles_a_missing_historical_rule():
+    result = _result(status=MaterialityStatus.NON_REPLAYABLE, reason="Historical decision rule is unavailable", witness=None)
+    package = build_evidence_package(result=result, case=_case(), incident=_incident(), rule=None)
+
+    assert package.historical_rule is None
+    # falls back to the incident's analyte as the field key when no rule is available
+    assert package.original == {"K": 5.2}
+
+
+def test_evidence_package_handles_a_correction_without_a_numeric_domain():
+    incident = _incident(CategoricalCorrection(admissible_categories={"SE", "NO"}))
+    package = build_evidence_package(result=_result(), case=_case(), incident=incident, rule=_rule())
+
+    assert package.correction_domain is None
+
+
+def test_evidence_package_handles_a_rule_type_without_a_field_attribute():
+    # ConjunctionRule (INDETERMINATE-only, no evaluator) has no single
+    # `.field` the way ThresholdRule/IntervalRule do - must fall back to the
+    # incident's analyte instead of crashing.
+    conjunction_rule = HistoricalRule(
+        id="RULE-REVIEW-1",
+        version="1",
+        valid_from=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        definition=ConjunctionRule(
+            conditions=[ConjunctionCondition(field="potassium", operator=">", threshold=5.0)],
+            true_label="REVIEW",
+            false_label="NO_REVIEW",
+        ),
+    )
+    result = _result(status=MaterialityStatus.INDETERMINATE, reason="No evaluator for 'conjunction'", witness=None)
+
+    package = build_evidence_package(result=result, case=_case(), incident=_incident(), rule=conjunction_rule)
+
+    assert package.original == {"K": 5.2}
+    assert package.historical_rule["type"] == "conjunction"
+
+
+# --- CSV result export (PROJECT_CONTEXT.md section 23, Phase 6) -----------
+
+def _analysis_result(**overrides) -> AnalysisResult:
+    fields = dict(
+        id="AN-1",
+        incident_id="INC-K-001",
+        case_id="P002",
+        historical_rule_id="RULE-K-V3",
+        correction_hash="abc123",
+        created_at=datetime(2026, 1, 10, 10, 12, tzinfo=timezone.utc),
+        status=MaterialityStatus.MATERIAL,
+        reason="Corrected value 4.7 changes classification from 'HIGH' to 'ROUTINE'",
+        witness={"potassium": 4.7},
+        certificate=None,
+        evaluator="interval_v1",
+        evaluator_version="1.0.0",
+    )
+    fields.update(overrides)
+    return AnalysisResult(**fields)
+
+
+def test_export_results_csv_has_a_header_row_with_every_field():
+    csv_text = export_results_csv([])
+    header = csv_text.strip().splitlines()[0]
+    for column in (
+        "id",
+        "incident_id",
+        "case_id",
+        "historical_rule_id",
+        "correction_hash",
+        "created_at",
+        "status",
+        "reason",
+        "witness",
+        "certificate",
+        "evaluator",
+        "evaluator_version",
+    ):
+        assert column in header
+
+
+def test_export_results_csv_writes_one_data_row_per_result():
+    results = [_analysis_result(id="AN-1", case_id="P001"), _analysis_result(id="AN-2", case_id="P002")]
+    csv_text = export_results_csv(results)
+    lines = csv_text.strip().splitlines()
+    assert len(lines) == 3  # header + 2 rows
+    assert "P001" in lines[1]
+    assert "P002" in lines[2]
+
+
+def test_export_results_csv_serializes_witness_as_json():
+    csv_text = export_results_csv([_analysis_result(witness={"potassium": 4.7})])
+    data_row = csv_text.strip().splitlines()[1]
+    assert '"potassium": 4.7' in data_row or '""potassium"": 4.7' in data_row
+
+
+def test_export_results_csv_leaves_missing_witness_and_certificate_blank():
+    csv_text = export_results_csv([_analysis_result(witness=None, certificate=None)])
+    reader = csv.DictReader(io.StringIO(csv_text))
+    row = next(reader)
+    assert row["witness"] == ""
+    assert row["certificate"] == ""

@@ -1,0 +1,115 @@
+// Mirrors backend/app/domain/models.py and backend/app/domain/results.py.
+// Kept intentionally flat (no branded types, no zod) to match the MVP's
+// "boring technology" principle (PROJECT_CONTEXT.md section 26) - the
+// backend is the source of truth and already validates with Pydantic.
+
+export type MaterialityStatus = "MATERIAL" | "IMMATERIAL" | "INDETERMINATE" | "NON_REPLAYABLE";
+
+export const MATERIALITY_STATUSES: MaterialityStatus[] = [
+  "MATERIAL",
+  "IMMATERIAL",
+  "INDETERMINATE",
+  "NON_REPLAYABLE",
+];
+
+export type Correction =
+  | { type: "exact"; corrected_value: number }
+  | { type: "interval"; low: number; high: number }
+  | { type: "relative_interval"; subtract_min: number; subtract_max: number }
+  | { type: "categorical"; admissible_categories: string[] };
+
+export interface IntervalBand {
+  label: string;
+  min: number | null;
+  min_inclusive: boolean;
+  max: number | null;
+  max_inclusive: boolean;
+}
+
+export type RuleDefinition =
+  | { type: "threshold"; field: string; operator: ">" | ">=" | "<" | "<="; threshold: number; true_label: string; false_label: string }
+  | { type: "interval"; field: string; bands: IntervalBand[] }
+  | {
+      type: "conjunction";
+      conditions: { field: string; operator: ">" | ">=" | "<" | "<="; threshold: number }[];
+      true_label: string;
+      false_label: string;
+    };
+
+export interface Incident {
+  id: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  status: string;
+
+  analyte: string;
+  instrument_id: string;
+  method_id: string | null;
+
+  affected_start: string;
+  affected_end: string;
+
+  correction: Correction;
+
+  source_document: string | null;
+  source_reference: string | null;
+}
+
+export interface HistoricalCase {
+  id: string;
+  incident_id: string;
+  patient_ref: string;
+  timestamp: string;
+
+  analyte: string;
+  original_value: number;
+  unit: string;
+
+  instrument_id: string;
+  method_id: string | null;
+
+  historical_rule_id: string | null;
+  historical_output: string;
+}
+
+export interface HistoricalRule {
+  id: string;
+  version: string;
+  valid_from: string;
+  valid_to: string | null;
+
+  definition: RuleDefinition;
+  source: string | null;
+}
+
+export interface AnalysisResult {
+  status: MaterialityStatus;
+  reason: string;
+  witness: Record<string, number | string> | null;
+  certificate: Record<string, unknown> | null;
+  evaluator: string;
+  evaluator_version: string;
+
+  id: string;
+  incident_id: string;
+  case_id: string;
+  historical_rule_id: string | null;
+  correction_hash: string;
+  created_at: string;
+}
+
+export interface EvidencePackage {
+  case_id: string;
+  incident_id: string;
+  original: Record<string, number>;
+  correction_domain: Record<string, unknown> | null;
+  historical_rule: Record<string, unknown> | null;
+  historical_output: string;
+  analysis: {
+    status: MaterialityStatus;
+    reason: string;
+    witness: Record<string, unknown> | null;
+    certificate: Record<string, unknown> | null;
+  };
+}

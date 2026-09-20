@@ -1,0 +1,39 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusBadge } from "@/components/StatusBadge";
+import type { EvidencePackage } from "@/lib/types";
+
+function Field({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}
+
+export function EvidencePanel({ evidence }: { evidence: EvidencePackage }) {
+  const { analysis } = evidence;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          Materiality result <StatusBadge status={analysis.status} />
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Reason" value={analysis.reason} />
+          <Field
+            label="Witness / counterexample"
+            value={analysis.witness ? <code className="text-sm">{JSON.stringify(analysis.witness)}</code> : "—"}
+          />
+          <Field
+            label="Certificate"
+            value={analysis.certificate ? <code className="text-sm">{JSON.stringify(analysis.certificate)}</code> : "—"}
+          />
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
