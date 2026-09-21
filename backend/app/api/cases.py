@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.domain.models import HistoricalCase
+from app.domain.enums import MaterialityStatus
+from app.domain.models import CaseListPage, CaseListPageItem, HistoricalCase
 from app.services import incident_service
 from app.services.import_service import parse_cases_csv
 
@@ -23,6 +24,38 @@ def list_cases(incident_id: str, db: Session = Depends(get_db)) -> list[Historic
     if incident_service.get_incident(db, incident_id) is None:
         raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
     return incident_service.list_cases_for_incident(db, incident_id)
+
+
+@router.get("/incidents/{incident_id}/cases/page", response_model=CaseListPage)
+def get_cases_page(
+    incident_id: str,
+    status: MaterialityStatus | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=50),
+    db: Session = Depends(get_db),
+) -> CaseListPage:
+    """Server-side paginated, server-side filtered, latest-result-per-case
+    Case List (Gate 31 section 1). Never fetches or renders the full case
+    population just to display one page."""
+    if page_size not in (25, 50, 100):
+        raise HTTPException(status_code=422, detail="page_size must be one of 25, 50, 100")
+    if incident_service.get_incident(db, incident_id) is None:
+        raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
+
+    status_value = status.value if status is not None else None
+    items, total_count, filtered_count = incident_service.list_cases_page(
+        db, incident_id, status=status_value, page=page, page_size=page_size
+    )
+    total_pages = max(1, -(-filtered_count // page_size))  # ceil division
+
+    return CaseListPage(
+        items=[CaseListPageItem(case=case, result=result) for case, result in items],
+        page=page,
+        page_size=page_size,
+        total_count=total_count,
+        filtered_count=filtered_count,
+        total_pages=total_pages,
+    )
 
 
 @router.get("/cases/{case_id}", response_model=HistoricalCase)

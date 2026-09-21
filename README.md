@@ -3,18 +3,21 @@
 Retrospective materiality triage for corrected laboratory results. See
 [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) for the full specification.
 
-## Status: all six phases complete, section 24 Definition of Done met
+## Status: Gate 31 (external demo hardening) complete
 
 Implemented: the deterministic materiality engine (Phase 1), the
 incident-level entities and bulk-analysis service (Phase 2), the
 SQLite-backed persistence layer and FastAPI MVP routes (Phase 3), the
 generated 600-row synthetic potassium incident (Phase 4), the Next.js
 frontend covering all four required screens (Phase 5), CSV result export
-(Phase 6), and Docker Compose (section 24). Every item in section 24's
-checklist — clone, `docker compose up`, open the frontend, import the demo
-incident, analyze 500+ cases, view/filter classifications, open a case, see
-the full explanation, export results — is done and verified against a
-running containerized stack.
+(Phase 6), and Docker Compose (section 24) — all six phases, tagged
+`gate-30-ready-for-external-demo` after an adversarial validation pass (see
+[`docs/GATE_30_REPORT.md`](./docs/GATE_30_REPORT.md)). Gate 31 then added
+server-side Case List pagination, a polished 1,000-case canonical demo
+dataset, and visible safety language (see
+[`docs/GATE_31_REPORT.md`](./docs/GATE_31_REPORT.md) and
+[`docs/DEMO_WALKTHROUGH.md`](./docs/DEMO_WALKTHROUGH.md) for a guided,
+no-developer-assistance-needed tour).
 
 ## Running the full stack
 
@@ -22,15 +25,18 @@ running containerized stack.
 
 ```bash
 docker compose up --build      # http://127.0.0.1:3000 (frontend), http://127.0.0.1:8000 (backend)
-python3 scripts/seed_demo_incident.py   # imports + analyzes the Phase 4 synthetic incident
+python3 scripts/seed_demo_incident.py http://127.0.0.1:8000 potassium_calibration_demo
 ```
 
-`scripts/seed_demo_incident.py` posts `sample_data/`'s three files to a
-running backend (`incident.json` to `/api/incidents`, both entries of
-`historical_rules.json` to `/api/rules`, `potassium_incident.csv` to the
-import endpoint) and triggers `/api/incidents/{id}/analyze`, so section 24
-steps 4-5 are one command instead of four hand-typed `curl`s. It takes an
-optional base URL argument for backends running elsewhere.
+`scripts/seed_demo_incident.py` posts a dataset directory's three files to a
+running backend (`incident.json` to `/api/incidents`, every entry of
+`historical_rules.json` to `/api/rules`, the one `*.csv` file to the import
+endpoint) and triggers `/api/incidents/{id}/analyze`, so section 24 steps
+4-5 are one command instead of four hand-typed `curl`s. The dataset
+directory argument is optional and defaults to `sample_data/`'s root (the
+original 600-case Phase 4 dataset); pass `potassium_calibration_demo` for
+the Gate 31 canonical 1,000-case demo used in
+[`docs/DEMO_WALKTHROUGH.md`](./docs/DEMO_WALKTHROUGH.md).
 
 The backend's SQLite file lives in a named Docker volume
 (`backend_data`), so data survives `docker compose down` (without `-v`) and
@@ -68,7 +74,8 @@ GET    /api/rules
 GET    /api/rules/{id}
 
 POST   /api/incidents/{id}/cases/import     # multipart CSV upload
-GET    /api/incidents/{id}/cases            # list cases for an incident
+GET    /api/incidents/{id}/cases            # list cases for an incident (unpaginated)
+GET    /api/incidents/{id}/cases/page       # paginated + server-filtered, latest result per case (Gate 31)
 GET    /api/cases/{id}                      # a single case
 
 POST   /api/incidents/{id}/analyze          # bulk analysis, persists AnalysisResult rows
@@ -90,44 +97,51 @@ way to fetch that data otherwise.
 ```text
 docker-compose.yml   # backend + frontend services; SQLite replaces the "database" service (section 8)
 
+docs/
+  GATE_30_REPORT.md       # adversarial validation: false-IMMATERIAL paths found + fixed
+  GATE_31_REPORT.md       # pagination, scale re-test, canonical demo, evidence/safety hardening
+  DEMO_WALKTHROUGH.md     # guided tour of the canonical demo, no developer assistance needed
+
 scripts/
-  seed_demo_incident.py   # posts sample_data/ to a running backend and triggers analysis
+  seed_demo_incident.py   # posts a sample_data/ dataset dir to a running backend and triggers analysis
 
 backend/
   app/
-    domain/        # CorrectionDomain, DecisionRule, MaterialityResult, EvidencePackage, and
-                    # the Incident/HistoricalCase/HistoricalRule/AnalysisResult entities
+    domain/        # CorrectionDomain, DecisionRule, MaterialityResult, EvidencePackage,
+                    # CaseListPage(Item), and the Incident/HistoricalCase/HistoricalRule/AnalysisResult entities
     engine/         # evaluate_materiality() and the per-rule-type evaluators
-    services/       # analyze_incident(), incident/rule/case persistence, CSV import, evidence
+    services/       # analyze_incident(), incident/rule/case persistence + pagination, CSV import, evidence
     db/             # SQLAlchemy ORM models + session
     api/            # FastAPI routers (incidents, rules, cases, analysis)
     main.py         # FastAPI app wiring
   scripts/
-    generate_potassium_incident.py   # builds the sample_data/ synthetic incident
-  tests/            # pytest suite: engine, services, and API tests (via FastAPI TestClient)
-                     # including the potassium demo cases A-D at every layer
+    generate_potassium_incident.py          # builds the original 600-case Phase 4 dataset
+    generate_potassium_calibration_demo.py  # builds the Gate 31 canonical 1,000-case demo dataset
+    generate_gate30_incidents.py            # builds the six Gate 30 adversarial synthetic incidents
+  tests/            # pytest suite: engine, services, API, pagination, and adversarial/property tests
   Dockerfile        # python:3.12-slim, installs requirements.txt, runs uvicorn
 
 sample_data/
-  incident.json            # the demo Incident
-  historical_rules.json    # RULE-K-V3 (IntervalRule) and RULE-REVIEW-CONJ-1 (ConjunctionRule)
-  potassium_incident.csv   # 600 HistoricalCase rows, section 18 column format
+  incident.json, historical_rules.json, potassium_incident.csv   # Phase 4: 600-case dataset
+  potassium_calibration_demo/   # Gate 31: the canonical 1,000-case demo dataset
+  gate30/                       # Gate 30: six adversarial synthetic incidents (A-F)
 
 frontend/
   app/
     page.tsx                         # incident list (landing page)
     dashboard/page.tsx                # Dashboard screen: metrics + Review Compression Ratio
     incidents/[incidentId]/page.tsx   # Incident page screen
-    incidents/[incidentId]/cases/     # Case list screen (status filter via URL, no client state)
+    incidents/[incidentId]/cases/     # Case list screen: server-side paginated + filtered (Gate 31)
     cases/[caseId]/page.tsx           # Case detail screen: evidence + audit history
     incidents/[incidentId]/results/export/route.ts   # proxies the backend's CSV export
     actions.ts                        # Server Action: POST /analyze without exposing the API to the client
   components/
-    IncidentSummary.tsx, CaseTable.tsx, CaseDetail.tsx, EvidencePanel.tsx, StatusBadge.tsx
+    IncidentSummary.tsx, CaseTable.tsx, CasePagination.tsx, CaseDetail.tsx,
+    EvidencePanel.tsx, StatusBadge.tsx, SafetyNotice.tsx
   lib/
     api.ts       # server-only fetch client (never runs in the browser, no CORS needed)
     types.ts      # TypeScript mirror of the backend's Pydantic domain models
-    metrics.ts    # Review Compression Ratio / review queue formulas (section 14/25)
+    metrics.ts    # Review Compression Ratio / review queue + latest-result-per-case dedup
     correction.ts # display-only correction-domain math + float rounding for presentation
     rule.ts       # human-readable rule descriptions
   Dockerfile       # multi-stage: npm ci -> next build (output: "standalone") -> node server.js

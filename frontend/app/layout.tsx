@@ -34,6 +34,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               Dashboard
             </Link>
           </nav>
+          <div className="border-t bg-amber-50 dark:bg-amber-950/30">
+            <p className="mx-auto w-full max-w-5xl px-6 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200">
+              Retrospective analysis only. No clinical recommendation.
+            </p>
+          </div>
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8">{children}</main>
       </body>

@@ -2,13 +2,11 @@ import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/StatusBadge";
 import { resolveCorrectionDomain, roundForDisplay } from "@/lib/correction";
-import type { AnalysisResult, HistoricalCase, Incident, MaterialityStatus } from "@/lib/types";
+import type { CaseListPageItem, Incident, MaterialityStatus } from "@/lib/types";
 
 interface CaseTableProps {
   incident: Incident;
-  cases: HistoricalCase[];
-  resultsByCaseId: Map<string, AnalysisResult>;
-  activeStatus?: MaterialityStatus;
+  items: CaseListPageItem[];
 }
 
 export function CaseFilterBar({ incidentId, activeStatus }: { incidentId: string; activeStatus?: MaterialityStatus }) {
@@ -44,11 +42,7 @@ export function CaseFilterBar({ incidentId, activeStatus }: { incidentId: string
   );
 }
 
-export function CaseTable({ incident, cases, resultsByCaseId, activeStatus }: CaseTableProps) {
-  const visibleCases = activeStatus
-    ? cases.filter((c) => resultsByCaseId.get(c.id)?.status === activeStatus)
-    : cases;
-
+export function CaseTable({ incident, items }: CaseTableProps) {
   return (
     <Table>
       <TableHeader>
@@ -63,8 +57,7 @@ export function CaseTable({ incident, cases, resultsByCaseId, activeStatus }: Ca
         </TableRow>
       </TableHeader>
       <TableBody>
-        {visibleCases.map((c) => {
-          const result = resultsByCaseId.get(c.id);
+        {items.map(({ case: c, result }) => {
           const domain = resolveCorrectionDomain(incident.correction, c.original_value);
           return (
             <TableRow key={c.id}>

@@ -1,0 +1,19 @@
+{
+  "id": "POTASSIUM-CALIBRATION-DEMO",
+  "name": "Potassium Calibration Demo (Synthetic)",
+  "description": "SYNTHETIC DEMONSTRATION DATA. Every case, timestamp, and value in this incident is generated, not observed. Distributions are chosen to be plausible for a real potassium calibration incident, but none of these numbers are empirical measurements, and this dataset must not be presented or cited as real-world clinical evidence. Narrative: analyzer ANALYZER-DEMO-7 produced potassium results with a documented positive calibration bias during a defined historical window; true potassium = reported potassium - [0.2, 0.5] mmol/L.",
+  "created_at": "2026-09-21T12:50:24.015097Z",
+  "status": "OPEN",
+  "analyte": "K",
+  "instrument_id": "ANALYZER-DEMO-7",
+  "method_id": null,
+  "affected_start": "2026-02-01T00:00:00Z",
+  "affected_end": "2026-02-04T00:00:00Z",
+  "correction": {
+    "type": "relative_interval",
+    "subtract_min": 0.2,
+    "subtract_max": 0.5
+  },
+  "source_document": "Synthetic canonical demo dataset (Gate 31 section 3) - not real patient data",
+  "source_reference": null
+}

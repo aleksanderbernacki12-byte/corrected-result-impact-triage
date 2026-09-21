@@ -1,6 +1,14 @@
 import "server-only";
 
-import type { AnalysisResult, EvidencePackage, HistoricalCase, HistoricalRule, Incident, MaterialityStatus } from "@/lib/types";
+import type {
+  AnalysisResult,
+  CaseListPage,
+  EvidencePackage,
+  HistoricalCase,
+  HistoricalRule,
+  Incident,
+  MaterialityStatus,
+} from "@/lib/types";
 
 // Server-only: every call here runs on the Next.js server (Server
 // Components / Server Actions), never in the browser, so the backend URL is
@@ -53,6 +61,17 @@ export function getIncident(incidentId: string): Promise<Incident | null> {
 
 export function listCasesForIncident(incidentId: string): Promise<HistoricalCase[]> {
   return apiFetch<HistoricalCase[]>(`/api/incidents/${encodeURIComponent(incidentId)}/cases`);
+}
+
+export function getCasesPage(
+  incidentId: string,
+  options: { status?: MaterialityStatus; page?: number; pageSize?: number } = {},
+): Promise<CaseListPage> {
+  const params = new URLSearchParams();
+  if (options.status) params.set("status", options.status);
+  params.set("page", String(options.page ?? 1));
+  params.set("page_size", String(options.pageSize ?? 50));
+  return apiFetch<CaseListPage>(`/api/incidents/${encodeURIComponent(incidentId)}/cases/page?${params.toString()}`);
 }
 
 export function getCase(caseId: string): Promise<HistoricalCase | null> {

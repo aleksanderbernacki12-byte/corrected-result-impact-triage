@@ -1,0 +1,69 @@
+[
+  {
+    "id": "RULE-K-DEMO-V3",
+    "version": "3",
+    "valid_from": "2025-01-01T00:00:00Z",
+    "valid_to": null,
+    "definition": {
+      "type": "interval",
+      "field": "potassium",
+      "bands": [
+        {
+          "label": "LOW",
+          "min": null,
+          "min_inclusive": true,
+          "max": 3.5,
+          "max_inclusive": false
+        },
+        {
+          "label": "ROUTINE",
+          "min": 3.5,
+          "min_inclusive": true,
+          "max": 5.0,
+          "max_inclusive": true
+        },
+        {
+          "label": "HIGH",
+          "min": 5.0,
+          "min_inclusive": false,
+          "max": 6.0,
+          "max_inclusive": false
+        },
+        {
+          "label": "CRITICAL",
+          "min": 6.0,
+          "min_inclusive": true,
+          "max": null,
+          "max_inclusive": true
+        }
+      ]
+    },
+    "source": "Synthetic demo reference interval, version 3 of a versioned rule history - not a real lab's reference range",
+    "unit": "mmol/L"
+  },
+  {
+    "id": "RULE-REVIEW-DEMO-1",
+    "version": "1",
+    "valid_from": "2025-01-01T00:00:00Z",
+    "valid_to": null,
+    "definition": {
+      "type": "conjunction",
+      "conditions": [
+        {
+          "field": "potassium",
+          "operator": ">",
+          "threshold": 5.0
+        },
+        {
+          "field": "creatinine",
+          "operator": ">",
+          "threshold": 120.0
+        }
+      ],
+      "true_label": "REVIEW",
+      "false_label": "NO_REVIEW"
+    },
+    "source": "Synthetic multi-analyte rule - no evaluator exists for it, deliberately demonstrates INDETERMINATE",
+    "unit": null
+  }
+]

@@ -1,11 +1,14 @@
-"""Seeds a running backend with the Phase 4 synthetic potassium incident
-(sample_data/) via HTTP, so `docker compose up` plus one command satisfies
-PROJECT_CONTEXT.md section 24 steps 4-5 (import the demo incident, analyze
-500+ cases) without hand-typed curl commands.
+"""Seeds a running backend with a synthetic demo incident via HTTP, so
+`docker compose up` plus one command satisfies PROJECT_CONTEXT.md section 24
+steps 4-5 (import the demo incident, analyze 500+ cases) without hand-typed
+curl commands.
 
-    python3 scripts/seed_demo_incident.py [base_url]
+    python3 scripts/seed_demo_incident.py [base_url] [dataset_dir]
 
-base_url defaults to http://127.0.0.1:8000.
+base_url defaults to http://127.0.0.1:8000. dataset_dir is a directory name
+under sample_data/ (default: "" - the original Phase 4 potassium_incident
+dataset at the sample_data/ root); pass "potassium_calibration_demo" for
+the Gate 31 canonical demo dataset instead.
 """
 
 import json
@@ -44,19 +47,21 @@ def post_csv(base_url: str, path: str, csv_path: Path) -> None:
 
 def main() -> None:
     base_url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+    dataset_dir = SAMPLE_DATA_DIR / sys.argv[2] if len(sys.argv) > 2 else SAMPLE_DATA_DIR
 
-    incident = json.loads((SAMPLE_DATA_DIR / "incident.json").read_text())
+    incident = json.loads((dataset_dir / "incident.json").read_text())
     incident_id = incident["id"]
     print(f"Creating incident {incident_id}...")
     post_json(base_url, "/api/incidents", incident)
 
-    rules = json.loads((SAMPLE_DATA_DIR / "historical_rules.json").read_text())
+    rules = json.loads((dataset_dir / "historical_rules.json").read_text())
     for rule in rules:
         print(f"Creating rule {rule['id']}...")
         post_json(base_url, "/api/rules", rule)
 
     print("Importing cases...")
-    post_csv(base_url, f"/api/incidents/{incident_id}/cases/import", SAMPLE_DATA_DIR / "potassium_incident.csv")
+    csv_path = next(dataset_dir.glob("*.csv"))
+    post_csv(base_url, f"/api/incidents/{incident_id}/cases/import", csv_path)
 
     print("Running analysis...")
     post_json(base_url, f"/api/incidents/{incident_id}/analyze", {})

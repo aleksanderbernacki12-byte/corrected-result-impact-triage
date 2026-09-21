@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/StatusBadge";
 import { EvidencePanel } from "@/components/EvidencePanel";
+import { SafetyNotice } from "@/components/SafetyNotice";
 import { describeRule } from "@/lib/rule";
 import { roundForDisplay } from "@/lib/correction";
 import type { AnalysisResult, EvidencePackage, HistoricalCase, RuleDefinition } from "@/lib/types";
@@ -28,19 +29,28 @@ interface CaseDetailProps {
 export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailProps) {
   const latest = auditHistory[0] ?? null;
   // evidence.historical_rule is a generic dict from the backend (see
-  // EvidencePackage in app/domain/models.py) but always has this shape when
-  // present - the same RuleDefinition JSON as HistoricalRule.definition.
-  const ruleDefinition = evidence?.historical_rule as RuleDefinition | undefined;
+  // EvidencePackage in app/domain/models.py): {id, version, valid_from,
+  // valid_to, unit, source, definition}. The rule's semantics live one
+  // level down, under `definition`.
+  const historicalRule = evidence?.historical_rule as
+    | { id: string; version: string; unit: string | null; definition: RuleDefinition }
+    | null
+    | undefined;
+  const ruleDefinition = historicalRule?.definition;
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Case {caseRecord.id}</CardTitle>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            Case {caseRecord.id}
+            {latest && <StatusBadge status={latest.status} />}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Original result" value={`${caseRecord.original_value} ${caseRecord.unit}`} />
+            <Field label="Original value" value={caseRecord.original_value} />
+            <Field label="Unit" value={caseRecord.unit} />
             <Field
               label="Correction domain"
               value={
@@ -50,6 +60,10 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
                       .join(", ")
                   : "—"
               }
+            />
+            <Field
+              label="Historical rule"
+              value={historicalRule ? `${historicalRule.id} (v${historicalRule.version})` : caseRecord.historical_rule_id ?? "missing"}
             />
             <Field label="Historical output" value={caseRecord.historical_output} />
             <Field
@@ -62,25 +76,13 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
         </CardContent>
       </Card>
 
+      <SafetyNotice status={latest?.status} />
+
       {evidence ? (
         <EvidencePanel evidence={evidence} />
       ) : (
         <Card>
           <CardContent className="pt-6 text-muted-foreground">This case has not been analyzed yet.</CardContent>
-        </Card>
-      )}
-
-      {latest && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Evaluator</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="Evaluator" value={latest.evaluator} />
-              <Field label="Version" value={latest.evaluator_version} />
-            </dl>
-          </CardContent>
         </Card>
       )}
 

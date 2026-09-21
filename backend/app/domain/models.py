@@ -67,6 +67,28 @@ class AnalysisResult(MaterialityResult):
     created_at: datetime
 
 
+class CaseListPageItem(BaseModel):
+    """One row of a paginated Case List: a case joined with its latest
+    analysis result, if it has ever been analyzed."""
+
+    case: HistoricalCase
+    result: AnalysisResult | None
+
+
+class CaseListPage(BaseModel):
+    """Gate 31 section 1: server-side paginated, server-side filtered,
+    latest-result-per-case view of an incident's cases. Never requires the
+    client to fetch (or the server to render) the full case population to
+    display one page."""
+
+    items: list[CaseListPageItem]
+    page: int
+    page_size: int
+    total_count: int
+    filtered_count: int
+    total_pages: int
+
+
 class EvidencePackage(BaseModel):
     """Explainable evidence for one analysis result (PROJECT_CONTEXT.md
     section 11): what the original value was, what the correction says it

@@ -100,6 +100,23 @@ export interface AnalysisResult {
   created_at: string;
 }
 
+export interface CaseListPageItem {
+  case: HistoricalCase;
+  result: AnalysisResult | null;
+}
+
+export interface CaseListPage {
+  items: CaseListPageItem[];
+  page: number;
+  page_size: number;
+  total_count: number;
+  filtered_count: number;
+  total_pages: number;
+}
+
+export const CASE_LIST_PAGE_SIZES = [25, 50, 100] as const;
+export type CaseListPageSize = (typeof CASE_LIST_PAGE_SIZES)[number];
+
 export interface EvidencePackage {
   case_id: string;
   incident_id: string;

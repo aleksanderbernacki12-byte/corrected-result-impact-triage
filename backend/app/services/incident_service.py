@@ -259,3 +259,54 @@ def latest_result_for_case(db: Session, case_id: str) -> AnalysisResult | None:
 def get_result(db: Session, result_id: str) -> AnalysisResult | None:
     orm = db.get(AnalysisResultORM, result_id)
     return _analysis_result_from_orm(orm) if orm is not None else None
+
+
+def list_cases_page(
+    db: Session,
+    incident_id: str,
+    status: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> tuple[list[tuple[HistoricalCase, AnalysisResult | None]], int, int]:
+    """Server-side paginated, server-side filtered, latest-result-per-case
+    view of an incident's cases (Gate 31 section 1). Returns
+    (page_items, total_count, filtered_count) - total_count is every case in
+    the incident regardless of filter; filtered_count is how many match
+    `status` (or equals total_count when status is None); page_items is
+    bounded by page_size no matter how large the incident is.
+
+    A case that has never been analyzed has no result and is only present
+    in the unfiltered (status=None) view.
+    """
+    case_orms = db.query(HistoricalCaseORM).filter(HistoricalCaseORM.incident_id == incident_id).all()
+    total_count = len(case_orms)
+
+    result_orms = (
+        db.query(AnalysisResultORM)
+        .filter(AnalysisResultORM.incident_id == incident_id)
+        .order_by(AnalysisResultORM.created_at.desc())
+        .all()
+    )
+    latest_by_case_id: dict[str, AnalysisResultORM] = {}
+    for orm in result_orms:
+        latest_by_case_id.setdefault(orm.case_id, orm)  # first-seen wins: already ordered newest-first
+
+    case_orms.sort(key=lambda c: c.id)
+
+    if status is not None:
+        filtered_orms = [c for c in case_orms if (r := latest_by_case_id.get(c.id)) is not None and r.status == status]
+    else:
+        filtered_orms = case_orms
+
+    filtered_count = len(filtered_orms)
+    start = (page - 1) * page_size
+    page_slice = filtered_orms[start : start + page_size]
+
+    items = [
+        (
+            _case_from_orm(case_orm),
+            _analysis_result_from_orm(latest_by_case_id[case_orm.id]) if case_orm.id in latest_by_case_id else None,
+        )
+        for case_orm in page_slice
+    ]
+    return items, total_count, filtered_count
