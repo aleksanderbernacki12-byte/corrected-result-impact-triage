@@ -38,7 +38,7 @@ Rejected alternatives:
   - `404` → `{ kind: "rejected", errors: ["Incident not found"] }`
   - anything else, or a network failure → `{ kind: "failed", message }`
 - **`components/ImportResult.tsx`**:
-  - `imported`: "Imported N cases.", then a **Run analysis** button that reuses the existing `runIncidentAnalysis` form action, and a link back to the incident.
+  - `imported`: "Imported N cases.", then a **Run analysis** button that reuses the existing `runIncidentAnalysis` form action with a fixed `showDashboard` flag that redirects to the incident's dashboard afterwards (the import page has no status of its own to update), and a link back to the incident.
   - `rejected`: "Nothing was imported — N problem(s)", then a table with the columns *Line* | *Problem*, parsed from the `Line N: message` prefix. Errors without a prefix, such as "The file is empty", get an empty Line cell.
   - `failed`: a single error alert.
 - **Incident page** gets an **Import cases** link-button next to *Run analysis*.
@@ -50,7 +50,7 @@ Form submit → `importCases` (server) → backend import → typed result → `
 
 ## Error handling
 
-All backend errors reach the user as text, and none crash the page. After a rejection the timezone choice is kept. The file has to be re-selected, because browsers don't allow restoring a file input.
+All backend errors reach the user as text, and none crash the page. After a rejection the chosen file and timezone are both kept, so the user can resubmit directly. The form submits via `onSubmit` + `startTransition` rather than `action={...}`, because React's automatic post-action form reset also clears a controlled `<select>`, which live testing showed.
 
 ## Verification
 

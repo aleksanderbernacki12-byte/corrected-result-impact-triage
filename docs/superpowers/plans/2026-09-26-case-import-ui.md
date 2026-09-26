@@ -1,5 +1,7 @@
 # Case Import UI Implementation Plan
 
+> **Executed 2026-09-26.** Two deviations found during Task 7's live run and fixed in follow-up commits: the form submits via `onSubmit` + `startTransition` (a controlled select was still reset by React's post-action form reset), and *Run analysis* on the import page redirects to the dashboard (it otherwise gave no visible feedback).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Let a user upload a case CSV into an existing incident from the browser and see every rejected row, without a terminal.

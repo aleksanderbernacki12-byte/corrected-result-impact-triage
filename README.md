@@ -97,6 +97,11 @@ way to fetch that data otherwise.
 
 ### Case CSV import
 
+In the UI: open an incident and click **Import cases**
+(`/incidents/{id}/import`) — choose the CSV and, if its timestamps carry no
+UTC offset, the timezone they were recorded in. Rejected files show every
+problem as a Line / Problem table.
+
 The import is all-or-nothing: if any row can't be taken as-is, nothing is
 stored and the response (`422`, or `409` for case ids that already exist) is
 `{"detail": {"errors": ["Line 7: ...", ...]}}` listing every problem at once.
