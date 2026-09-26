@@ -50,7 +50,7 @@ Form submit → `importCases` (server) → backend import → typed result → `
 
 ## Error handling
 
-All backend errors reach the user as text, and none crash the page. The form stays filled after a rejection, so the user can fix the file and resubmit.
+All backend errors reach the user as text, and none crash the page. After a rejection the timezone choice is kept. The file has to be re-selected, because browsers don't allow restoring a file input.
 
 ## Verification
 
