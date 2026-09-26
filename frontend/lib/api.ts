@@ -2,6 +2,7 @@ import "server-only";
 
 import type {
   AnalysisResult,
+  CaseImportResult,
   CaseListPage,
   EvidencePackage,
   HistoricalCase,
@@ -9,6 +10,7 @@ import type {
   Incident,
   MaterialityStatus,
 } from "@/lib/types";
+import type { ImportTimezone } from "@/lib/importTimezones";
 
 // Server-only: every call here runs on the Next.js server (Server
 // Components / Server Actions), never in the browser, so the backend URL is
@@ -101,4 +103,44 @@ export function getRule(ruleId: string): Promise<HistoricalRule | null> {
 
 export function analyzeIncident(incidentId: string): Promise<AnalysisResult[]> {
   return apiFetch<AnalysisResult[]>(`/api/incidents/${encodeURIComponent(incidentId)}/analyze`, { method: "POST" });
+}
+
+// Not built on apiFetch: that forces a JSON Content-Type (a multipart body
+// needs fetch to set its own boundary) and throws on 4xx, while here a 422 /
+// 409 is an expected answer whose error list is the whole point.
+export async function importCasesCsv(
+  incidentId: string,
+  file: File,
+  timezone: ImportTimezone | null,
+): Promise<CaseImportResult> {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  const query = timezone ? `?timezone=${encodeURIComponent(timezone)}` : "";
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/incidents/${encodeURIComponent(incidentId)}/cases/import${query}`, {
+      method: "POST",
+      body,
+      cache: "no-store",
+    });
+  } catch {
+    return { kind: "failed", message: "Could not reach the analysis service. Try again in a moment." };
+  }
+
+  if (response.status === 201) {
+    const cases = (await response.json()) as HistoricalCase[];
+    return { kind: "imported", count: cases.length };
+  }
+  if (response.status === 404) {
+    return { kind: "rejected", errors: ["Incident not found"] };
+  }
+  if (response.status === 422 || response.status === 409) {
+    const payload = (await response.json().catch(() => null)) as { detail?: { errors?: unknown } } | null;
+    const errors = payload?.detail?.errors;
+    if (Array.isArray(errors) && errors.every((error) => typeof error === "string")) {
+      return { kind: "rejected", errors };
+    }
+  }
+  return { kind: "failed", message: `Import failed (HTTP ${response.status}).` };
 }

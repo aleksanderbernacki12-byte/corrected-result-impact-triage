@@ -134,3 +134,8 @@ export interface EvidencePackage {
   };
   analysis_timestamp: string;
 }
+
+export type CaseImportResult =
+  | { kind: "imported"; count: number }
+  | { kind: "rejected"; errors: string[] }
+  | { kind: "failed"; message: string };
