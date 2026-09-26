@@ -84,3 +84,13 @@ def test_no_false_immaterial_in_the_canonical_demo():
             assert result.certificate is not None
             lo, hi = result.certificate["domain"]
             assert lo == lo and hi == hi  # NaN check: NaN != NaN
+
+
+def test_missing_rule_cases_report_an_output_consistent_with_their_value():
+    # A lab reviewer reads 6.8 mmol/L -> ROUTINE as broken data, not as a
+    # missing rule id; only the id is absent, the reported output is real.
+    _incident, rule, _review_rule, cases = _build_all()
+    missing_rule_cases = [case for case in cases if case.historical_rule_id is None]
+    assert missing_rule_cases
+    for case in missing_rule_cases:
+        assert case.historical_output == rule.definition.label_for(case.original_value), case.id

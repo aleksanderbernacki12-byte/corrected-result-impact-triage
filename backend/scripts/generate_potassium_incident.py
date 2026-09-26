@@ -147,7 +147,12 @@ def generate_cases(
 
     for _ in range(non_replayable_count):
         index += 1
-        cases.append(make_case(index, historical_rule_id=None, historical_output="ROUTINE"))
+        # Only the rule id went unrecorded - the reported output still has to
+        # match the value, or a lab reviewer sees e.g. 6.8 mmol/L -> ROUTINE.
+        value = round(rng.uniform(2.5, 7.5), 2)
+        cases.append(
+            make_case(index, historical_rule_id=None, historical_output=potassium_rule.definition.label_for(value), original_value=value)
+        )
 
     for _ in range(indeterminate_count):
         index += 1

@@ -5,6 +5,7 @@ import { EvidencePanel } from "@/components/EvidencePanel";
 import { SafetyNotice } from "@/components/SafetyNotice";
 import { describeRule } from "@/lib/rule";
 import { roundForDisplay } from "@/lib/correction";
+import { formatUtcTimestamp } from "@/lib/utils";
 import type { AnalysisResult, EvidencePackage, HistoricalCase, RuleDefinition } from "@/lib/types";
 
 function formatDomainValue(value: unknown): unknown {
@@ -70,7 +71,7 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
               label="Historical decision semantics"
               value={ruleDefinition ? describeRule(ruleDefinition) : caseRecord.historical_rule_id ? "unavailable" : "missing"}
             />
-            <Field label="Timestamp" value={new Date(caseRecord.timestamp).toLocaleString()} />
+            <Field label="Timestamp" value={formatUtcTimestamp(caseRecord.timestamp)} />
             <Field label="Instrument / method" value={`${caseRecord.instrument_id} / ${caseRecord.method_id ?? "—"}`} />
           </dl>
         </CardContent>
@@ -106,7 +107,7 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
               <TableBody>
                 {auditHistory.map((result) => (
                   <TableRow key={result.id}>
-                    <TableCell>{new Date(result.created_at).toLocaleString()}</TableCell>
+                    <TableCell>{formatUtcTimestamp(result.created_at)}</TableCell>
                     <TableCell>
                       <StatusBadge status={result.status} />
                     </TableCell>

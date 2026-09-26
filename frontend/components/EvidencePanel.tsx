@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/StatusBadge";
 import type { EvidencePackage } from "@/lib/types";
+import { formatUtcTimestamp } from "@/lib/utils";
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -35,7 +36,7 @@ export function EvidencePanel({ evidence }: { evidence: EvidencePackage }) {
           />
           <Field label="Historical rule" value={rule ? `${rule.id} (v${rule.version})` : "—"} />
           <Field label="Evaluator" value={`${analysis.evaluator} v${analysis.evaluator_version}`} />
-          <Field label="Analysis timestamp" value={new Date(evidence.analysis_timestamp).toLocaleString()} />
+          <Field label="Analysis timestamp" value={formatUtcTimestamp(evidence.analysis_timestamp)} />
         </dl>
       </CardContent>
     </Card>

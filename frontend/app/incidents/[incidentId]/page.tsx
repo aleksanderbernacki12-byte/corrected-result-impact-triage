@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getIncident, listCasesForIncident, listResultsForIncident } from "@/lib/api";
 import { describeCorrection } from "@/lib/correction";
+import { formatUtcTimestamp } from "@/lib/utils";
 import { runIncidentAnalysis } from "@/app/actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export default async function IncidentPage({ params }: PageProps<"/incidents/[in
     return !latest || r.created_at > latest ? r.created_at : latest;
   }, null);
   const analysisStatus = lastAnalyzedAt
-    ? `Analyzed (${results.length} results, last run ${new Date(lastAnalyzedAt).toLocaleString()})`
+    ? `Analyzed (${results.length} results, last run ${formatUtcTimestamp(lastAnalyzedAt)})`
     : "Not yet analyzed";
 
   return (
@@ -52,7 +53,7 @@ export default async function IncidentPage({ params }: PageProps<"/incidents/[in
             <Field label="Correction domain" value={describeCorrection(incident.correction)} />
             <Field
               label="Affected period"
-              value={`${new Date(incident.affected_start).toLocaleString()} – ${new Date(incident.affected_end).toLocaleString()}`}
+              value={`${formatUtcTimestamp(incident.affected_start)} – ${formatUtcTimestamp(incident.affected_end)}`}
             />
             <Field label="Instrument" value={incident.instrument_id} />
             <Field label="Method" value={incident.method_id ?? "—"} />
