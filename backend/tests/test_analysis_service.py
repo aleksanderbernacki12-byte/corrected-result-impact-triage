@@ -12,6 +12,7 @@ def _potassium_rule() -> HistoricalRule:
         id="RULE-K-V3",
         version="3",
         valid_from=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        unit="mmol/L",
         definition=IntervalRule(
             field="potassium",
             bands=[

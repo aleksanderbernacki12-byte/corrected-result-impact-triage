@@ -2,6 +2,7 @@ RULE_PAYLOAD = {
     "id": "RULE-K-V3",
     "version": "3",
     "valid_from": "2025-01-01T00:00:00Z",
+    "unit": "mmol/L",
     "definition": {
         "type": "interval",
         "field": "potassium",

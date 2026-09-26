@@ -24,6 +24,7 @@ def _rule(rule_id: str = "RULE-K-V3") -> HistoricalRule:
         id=rule_id,
         version="3",
         valid_from=datetime(2025, 1, 1, tzinfo=timezone.utc),
+        unit="mmol/L",
         definition=IntervalRule(
             field="potassium",
             bands=[

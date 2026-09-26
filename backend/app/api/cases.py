@@ -1,3 +1,5 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
@@ -5,17 +7,48 @@ from app.db.session import get_db
 from app.domain.enums import MaterialityStatus
 from app.domain.models import CaseListPage, CaseListPageItem, HistoricalCase
 from app.services import incident_service
-from app.services.import_service import parse_cases_csv
+from app.services.import_service import CaseImportError, parse_cases_csv
 
 router = APIRouter(tags=["cases"])
 
 
 @router.post("/incidents/{incident_id}/cases/import", response_model=list[HistoricalCase], status_code=201)
-def import_cases(incident_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)) -> list[HistoricalCase]:
-    if incident_service.get_incident(db, incident_id) is None:
+def import_cases(
+    incident_id: str,
+    file: UploadFile = File(...),
+    timezone: str | None = Query(
+        default=None,
+        description="IANA zone (e.g. Europe/Stockholm) for timestamps that carry no UTC offset; without it they are rejected",
+    ),
+    db: Session = Depends(get_db),
+) -> list[HistoricalCase]:
+    incident = incident_service.get_incident(db, incident_id)
+    if incident is None:
         raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
 
-    cases = parse_cases_csv(file.file, incident_id=incident_id)
+    naive_timezone = None
+    if timezone is not None:
+        try:
+            naive_timezone = ZoneInfo(timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise HTTPException(status_code=422, detail={"errors": [f"Unknown timezone '{timezone}'"]})
+
+    try:
+        cases = parse_cases_csv(file.file.read(), incident=incident, naive_timezone=naive_timezone)
+    except CaseImportError as error:
+        raise HTTPException(status_code=422, detail={"errors": error.errors})
+
+    existing = incident_service.find_existing_case_ids(db, [case.id for case in cases])
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "errors": [
+                    f"case_id '{case_id}' already exists (incident '{owner}'); case ids must be unique across incidents"
+                    for case_id, owner in sorted(existing.items())
+                ]
+            },
+        )
     return incident_service.add_cases(db, cases)
 
 

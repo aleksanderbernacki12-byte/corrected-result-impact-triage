@@ -13,6 +13,7 @@ the Gate 31 canonical demo dataset instead.
 
 import json
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -41,8 +42,14 @@ def post_csv(base_url: str, path: str, csv_path: Path) -> None:
         headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
         method="POST",
     )
-    with urllib.request.urlopen(request) as response:
-        response.read()
+    try:
+        with urllib.request.urlopen(request) as response:
+            response.read()
+    except urllib.error.HTTPError as error:
+        # The importer lists every rejected row in the body; urllib's own
+        # message would only say "HTTP Error 422".
+        errors = json.loads(error.read()).get("detail", {}).get("errors", [])
+        sys.exit(f"Import rejected ({error.code}):\n" + "\n".join(f"  {message}" for message in errors))
 
 
 def main() -> None:

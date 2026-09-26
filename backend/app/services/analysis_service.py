@@ -7,6 +7,7 @@ from app.domain.corrections import Correction
 from app.domain.enums import MaterialityStatus
 from app.domain.models import AnalysisResult, HistoricalCase, HistoricalRule, Incident
 from app.domain.results import MaterialityResult
+from app.domain.rules import IntervalRule, ThresholdRule
 from app.engine.evaluator import evaluate_materiality
 
 DISPATCH_EVALUATOR_NAME = "analysis_service"
@@ -38,6 +39,11 @@ def _resolve_rule(case: HistoricalCase, rule_registry: dict[str, HistoricalRule]
 
 
 def _unit_mismatch_reason(rule: HistoricalRule, case: HistoricalCase) -> str | None:
+    if rule.unit is None and isinstance(rule.definition, (IntervalRule, ThresholdRule)):
+        return (
+            f"Historical rule '{rule.id}' has no documented unit, so case unit "
+            f"'{case.unit}' cannot be confirmed to match its numeric bands"
+        )
     if rule.unit is None or case.unit is None:
         return None
     if rule.unit.strip().casefold() == case.unit.strip().casefold():

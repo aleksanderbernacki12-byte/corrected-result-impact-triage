@@ -6,7 +6,6 @@ PROJECT_CONTEXT.md's own invariants. See docs/GATE_30_REPORT.md for the
 full write-up of what these found.
 """
 
-import math
 
 import pytest
 from pydantic import ValidationError
@@ -22,9 +21,8 @@ from app.domain.models import HistoricalCase, HistoricalRule, Incident
 from app.domain.rules import ConjunctionRule, ConjunctionCondition, IntervalBand, IntervalRule, ThresholdRule
 from app.engine.evaluator import evaluate_materiality
 from app.services.analysis_service import analyze_case
-from app.services.import_service import parse_cases_csv
+from app.services.import_service import CaseImportError, parse_cases_csv
 
-import io
 
 
 def make_interval_rule() -> IntervalRule:
@@ -87,23 +85,14 @@ class TestNonFiniteDomainsFailClosed:
 
     def test_blank_original_value_cell_in_csv_import_does_not_reach_immaterial_end_to_end(self):
         """The realistic, low-effort attack vector: a single blank cell in an
-        imported CSV. pandas turns it into NaN; Pydantic's float field
-        accepts NaN silently; the full analyze_case() pipeline must still
-        never emit IMMATERIAL for it."""
-        csv_text = (
+        imported CSV. Gate 30 found pandas turned it into NaN and guarded the
+        engine; since Gate 33 the importer rejects the row outright, so the
+        NaN never reaches analyze_case() at all."""
+        csv_bytes = (
             "case_id,timestamp,analyte,original_value,unit,instrument_id,method_id,"
             "historical_rule_id,historical_output\n"
-            "BAD1,2026-01-10T10:10:00Z,K,,mmol/L,ANALYZER-7,METHOD-K-01,RULE-K-V3,LOW\n"
-        )
-        cases = parse_cases_csv(io.StringIO(csv_text), incident_id="INC-TEST")
-        assert math.isnan(cases[0].original_value)  # confirms the injection path is real
-
-        rule = HistoricalRule(
-            id="RULE-K-V3",
-            version="3",
-            valid_from="2025-01-01T00:00:00Z",
-            definition=make_interval_rule(),
-        )
+            "BAD1,2026-01-01T10:10:00Z,K,,mmol/L,ANALYZER-7,METHOD-K-01,RULE-K-V3,LOW\n"
+        ).encode()
         incident = Incident(
             id="INC-TEST",
             name="test",
@@ -114,10 +103,10 @@ class TestNonFiniteDomainsFailClosed:
             correction=RelativeIntervalCorrection(subtract_min=0.2, subtract_max=0.5),
         )
 
-        result = analyze_case(case=cases[0], incident=incident, historical_rules=[rule])
+        with pytest.raises(CaseImportError) as raised:
+            parse_cases_csv(csv_bytes, incident=incident)
 
-        assert result.status != MaterialityStatus.IMMATERIAL
-
+        assert raised.value.errors == ["Line 2: original_value is empty"]
 
 # ---------------------------------------------------------------------------
 # 2. Unit mismatches must never be silently compared
@@ -231,9 +220,10 @@ class TestUnitMismatchFailsClosed:
 
         assert result.status == MaterialityStatus.IMMATERIAL
 
-    def test_rule_without_declared_unit_still_evaluates_normally(self):
-        """Backward compatibility: rules created before the unit field
-        existed (unit=None) skip the check rather than refusing everything."""
+    def test_numeric_rule_without_declared_unit_fails_closed(self):
+        """Gate 33 reversed Gate 30's backward-compatibility skip: with
+        unit=None nothing stops an mg/dL value being read against mmol/L
+        bands - this exact case was classified IMMATERIAL."""
         rule_definition = make_interval_rule()
         rule = HistoricalRule(
             id="RULE-K-V3",
@@ -265,7 +255,8 @@ class TestUnitMismatchFailsClosed:
 
         result = analyze_case(case=case, incident=incident, historical_rules=[rule])
 
-        assert result.status == MaterialityStatus.IMMATERIAL
+        assert result.status == MaterialityStatus.NON_REPLAYABLE
+        assert "no documented unit" in result.reason
 
 
 # ---------------------------------------------------------------------------

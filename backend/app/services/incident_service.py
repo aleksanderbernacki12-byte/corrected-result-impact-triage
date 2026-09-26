@@ -173,6 +173,17 @@ def add_cases(db: Session, cases: list[HistoricalCase]) -> list[HistoricalCase]:
     return [_case_from_orm(orm) for orm in orms]
 
 
+def find_existing_case_ids(db: Session, case_ids: list[str]) -> dict[str, str]:
+    """{case_id: owning incident_id} for any of `case_ids` already stored.
+    Chunked to stay under SQLite's bound-parameter limit on large imports."""
+    existing: dict[str, str] = {}
+    for start in range(0, len(case_ids), 500):
+        chunk = case_ids[start : start + 500]
+        rows = db.query(HistoricalCaseORM.id, HistoricalCaseORM.incident_id).filter(HistoricalCaseORM.id.in_(chunk)).all()
+        existing.update({case_id: incident_id for case_id, incident_id in rows})
+    return existing
+
+
 def get_case(db: Session, case_id: str) -> HistoricalCase | None:
     orm = db.get(HistoricalCaseORM, case_id)
     return _case_from_orm(orm) if orm is not None else None

@@ -3,7 +3,7 @@
 Retrospective materiality triage for corrected laboratory results. See
 [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) for the full specification.
 
-## Status: Gate 31 (external demo hardening) complete
+## Status: Gate 33 (import hardening) complete
 
 Implemented: the deterministic materiality engine (Phase 1), the
 incident-level entities and bulk-analysis service (Phase 2), the
@@ -17,7 +17,10 @@ server-side Case List pagination, a polished 1,000-case canonical demo
 dataset, and visible safety language (see
 [`docs/GATE_31_REPORT.md`](./docs/GATE_31_REPORT.md) and
 [`docs/DEMO_WALKTHROUGH.md`](./docs/DEMO_WALKTHROUGH.md) for a guided,
-no-developer-assistance-needed tour).
+no-developer-assistance-needed tour). Gate 32 fixed a timezone path to a
+false `IMMATERIAL` and made the CSV export reviewable on its own; Gate 33
+hardened the case import against real laboratory-system exports (see
+[`docs/GATE_33_REPORT.md`](./docs/GATE_33_REPORT.md)).
 
 ## Running the full stack
 
@@ -73,7 +76,7 @@ POST   /api/rules
 GET    /api/rules
 GET    /api/rules/{id}
 
-POST   /api/incidents/{id}/cases/import     # multipart CSV upload
+POST   /api/incidents/{id}/cases/import     # multipart CSV upload, optional ?timezone=Europe/Stockholm
 GET    /api/incidents/{id}/cases            # list cases for an incident (unpaginated)
 GET    /api/incidents/{id}/cases/page       # paginated + server-filtered, latest result per case (Gate 31)
 GET    /api/cases/{id}                      # a single case
@@ -91,6 +94,30 @@ GET    /api/incidents/{id}/results/export   # CSV download, optional ?status fil
 The three GET routes and `/api/cases/{id}/results` were added during Phase 5
 because the frontend's Case list and Case detail screens (section 14) had no
 way to fetch that data otherwise.
+
+### Case CSV import
+
+The import is all-or-nothing: if any row can't be taken as-is, nothing is
+stored and the response (`422`, or `409` for case ids that already exist) is
+`{"detail": {"errors": ["Line 7: ...", ...]}}` listing every problem at once.
+
+- **Delimiter / encoding:** comma or semicolon; UTF-8 (with or without BOM)
+  or Windows-1252. Decimal commas (`6,27`) are accepted only in
+  semicolon-delimited files, where a comma can't be a thousands separator.
+- **Timestamps:** ISO 8601. A timestamp without a UTC offset is rejected
+  unless the upload passes `?timezone=<IANA zone>` saying whose wall clock it
+  is; wall-clock times inside a daylight-saving transition are then rejected
+  rather than guessed. Every case must fall inside the incident's affected
+  period.
+- **Values:** plain decimal numbers only - no `NaN`/`inf`, and no censored
+  values such as `<2.0`, which can't be replayed as an exact value.
+- **Analyte** must match the incident's (case-insensitive). Surrounding
+  whitespace is stripped from every cell.
+- Case ids are unique across all incidents.
+
+Numeric historical rules (`interval`, `threshold`) need a `unit`: without
+one, analysis can't confirm the case is in the same unit as the bands and
+returns `NON_REPLAYABLE`.
 
 ## Layout
 

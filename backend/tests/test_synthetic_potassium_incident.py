@@ -2,7 +2,6 @@
 produces all four MaterialityStatus values (PROJECT_CONTEXT.md section 23)."""
 
 import csv
-import io
 
 from app.domain.enums import MaterialityStatus
 from app.services.analysis_service import analyze_incident
@@ -87,6 +86,6 @@ def test_write_sample_data_round_trips_through_the_real_csv_importer(tmp_path):
         header = next(csv.reader(fh))
     assert header == CSV_FIELDNAMES  # matches PROJECT_CONTEXT.md section 18 exactly (no patient_ref column)
 
-    imported = parse_cases_csv(io.StringIO(csv_path.read_text()), incident_id=incident.id)
+    imported = parse_cases_csv(csv_path.read_bytes(), incident=incident)
     assert len(imported) == len(cases)
     assert {c.id for c in imported} == {c.id for c in cases}
