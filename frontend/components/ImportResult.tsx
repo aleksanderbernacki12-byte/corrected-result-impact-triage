@@ -23,6 +23,7 @@ export function ImportResult({ incidentId, result }: { incidentId: string; resul
           <div className="mt-3 flex items-center gap-4">
             <form action={runIncidentAnalysis}>
               <input type="hidden" name="incidentId" value={incidentId} />
+              <input type="hidden" name="showDashboard" value="true" />
               <Button type="submit">Run analysis</Button>
             </form>
             <Link href={`/incidents/${incidentId}`} className="text-sm text-primary hover:underline">

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { analyzeIncident, importCasesCsv } from "@/lib/api";
 import { isImportTimezone } from "@/lib/importTimezones";
 import type { CaseImportResult } from "@/lib/types";
@@ -16,6 +17,12 @@ export async function runIncidentAnalysis(formData: FormData) {
   revalidatePath(`/incidents/${incidentId}`);
   revalidatePath(`/incidents/${incidentId}/cases`);
   revalidatePath("/dashboard");
+
+  // The import page has no analysis status of its own to update, so show the
+  // new totals. A fixed flag, not a caller-supplied URL: no open redirect.
+  if (formData.get("showDashboard") === "true") {
+    redirect(`/dashboard?incident=${encodeURIComponent(incidentId)}`);
+  }
 }
 
 export async function importCases(_previous: CaseImportResult | null, formData: FormData): Promise<CaseImportResult> {
