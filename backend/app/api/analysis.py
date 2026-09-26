@@ -39,11 +39,16 @@ def get_incident_results(
 def export_incident_results(
     incident_id: str, status: MaterialityStatus | None = None, db: Session = Depends(get_db)
 ) -> Response:
-    if incident_service.get_incident(db, incident_id) is None:
+    incident = incident_service.get_incident(db, incident_id)
+    if incident is None:
         raise HTTPException(status_code=404, detail=f"Incident '{incident_id}' not found")
     status_value = status.value if status is not None else None
-    results = incident_service.list_results_for_incident(db, incident_id, status=status_value)
-    csv_text = export_results_csv(results)
+    rules_by_id = {rule.id: rule for rule in incident_service.list_rules(db)}
+    entries = []
+    for case, result in incident_service.list_latest_results_with_cases(db, incident_id, status=status_value):
+        rule = rules_by_id.get(result.historical_rule_id) if result.historical_rule_id else None
+        entries.append((result, case, build_evidence_package(result=result, case=case, incident=incident, rule=rule)))
+    csv_text = export_results_csv(entries)
     return Response(
         content=csv_text,
         media_type="text/csv",

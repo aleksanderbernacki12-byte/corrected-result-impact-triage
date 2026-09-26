@@ -24,7 +24,7 @@ export default async function IncidentPage({ params }: PageProps<"/incidents/[in
   const [cases, results] = await Promise.all([listCasesForIncident(incidentId), listResultsForIncident(incidentId)]);
 
   const lastAnalyzedAt = results.reduce<string | null>((latest, r) => {
-    return !latest || r.created_at > latest ? r.created_at : latest;
+    return !latest || Date.parse(r.created_at) > Date.parse(latest) ? r.created_at : latest;
   }, null);
   const analysisStatus = lastAnalyzedAt
     ? `Analyzed (${results.length} results, last run ${formatUtcTimestamp(lastAnalyzedAt)})`

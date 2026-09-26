@@ -181,6 +181,11 @@ def _analysis_result(**overrides) -> AnalysisResult:
     return AnalysisResult(**fields)
 
 
+def _export_entry(result: AnalysisResult):
+    case = _case().model_copy(update={"id": result.case_id})
+    return result, case, build_evidence_package(result=result, case=case, incident=_incident(), rule=_rule())
+
+
 def test_export_results_csv_has_a_header_row_with_every_field():
     csv_text = export_results_csv([])
     header = csv_text.strip().splitlines()[0]
@@ -197,13 +202,19 @@ def test_export_results_csv_has_a_header_row_with_every_field():
         "certificate",
         "evaluator",
         "evaluator_version",
+        "case_timestamp",
+        "original_value",
+        "unit",
+        "correction_domain",
+        "historical_rule_version",
+        "historical_output",
     ):
         assert column in header
 
 
 def test_export_results_csv_writes_one_data_row_per_result():
     results = [_analysis_result(id="AN-1", case_id="P001"), _analysis_result(id="AN-2", case_id="P002")]
-    csv_text = export_results_csv(results)
+    csv_text = export_results_csv([_export_entry(result) for result in results])
     lines = csv_text.strip().splitlines()
     assert len(lines) == 3  # header + 2 rows
     assert "P001" in lines[1]
@@ -211,14 +222,25 @@ def test_export_results_csv_writes_one_data_row_per_result():
 
 
 def test_export_results_csv_serializes_witness_as_json():
-    csv_text = export_results_csv([_analysis_result(witness={"potassium": 4.7})])
+    csv_text = export_results_csv([_export_entry(_analysis_result(witness={"potassium": 4.7}))])
     data_row = csv_text.strip().splitlines()[1]
     assert '"potassium": 4.7' in data_row or '""potassium"": 4.7' in data_row
 
 
 def test_export_results_csv_leaves_missing_witness_and_certificate_blank():
-    csv_text = export_results_csv([_analysis_result(witness=None, certificate=None)])
+    csv_text = export_results_csv([_export_entry(_analysis_result(witness=None, certificate=None))])
     reader = csv.DictReader(io.StringIO(csv_text))
     row = next(reader)
     assert row["witness"] == ""
     assert row["certificate"] == ""
+
+
+def test_export_results_csv_row_is_readable_without_the_app():
+    csv_text = export_results_csv([_export_entry(_analysis_result())])
+    row = next(csv.DictReader(io.StringIO(csv_text)))
+    assert row["original_value"] == "5.2"
+    assert row["unit"] == "mmol/L"
+    assert row["historical_output"] == "HIGH"
+    assert row["historical_rule_version"] == "3"
+    assert row["correction_domain"] == '{"potassium": [4.7, 5.0]}'
+    assert row["case_timestamp"] == "2026-01-10T10:12:00+00:00"

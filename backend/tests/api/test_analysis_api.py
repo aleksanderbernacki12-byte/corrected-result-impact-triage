@@ -147,3 +147,33 @@ def test_export_incident_results_returns_404_when_incident_missing(client):
     response = client.get("/api/incidents/does-not-exist/results/export")
 
     assert response.status_code == 404
+
+
+def test_export_after_reanalysis_has_one_row_per_case(client):
+    _seed_demo_incident(client)
+    client.post("/api/incidents/INC-K-001/analyze")
+    client.post("/api/incidents/INC-K-001/analyze")
+
+    response = client.get("/api/incidents/INC-K-001/results/export")
+
+    case_ids = [row.split(",")[2] for row in response.text.strip().splitlines()[1:]]
+    assert case_ids == ["A", "B", "C", "D"]
+
+
+def test_filtered_export_uses_each_cases_latest_status_not_its_history(client):
+    # First run without the rule on file: A-C are NON_REPLAYABLE. Once the
+    # rule is registered and the incident re-analyzed, only D (no rule id)
+    # still is - the superseded NON_REPLAYABLE results must not leak back in.
+    client.post("/api/incidents", json=INCIDENT_PAYLOAD)
+    client.post(
+        "/api/incidents/INC-K-001/cases/import",
+        files={"file": ("cases.csv", io.BytesIO(DEMO_CSV.encode()), "text/csv")},
+    )
+    client.post("/api/incidents/INC-K-001/analyze")
+    client.post("/api/rules", json=RULE_PAYLOAD)
+    client.post("/api/incidents/INC-K-001/analyze")
+
+    response = client.get("/api/incidents/INC-K-001/results/export", params={"status": "NON_REPLAYABLE"})
+
+    case_ids = [row.split(",")[2] for row in response.text.strip().splitlines()[1:]]
+    assert case_ids == ["D"]

@@ -17,7 +17,7 @@ export function latestResultByCaseId(results: AnalysisResult[]): Map<string, Ana
   const map = new Map<string, AnalysisResult>();
   for (const result of results) {
     const existing = map.get(result.case_id);
-    if (!existing || result.created_at > existing.created_at) {
+    if (!existing || Date.parse(result.created_at) > Date.parse(existing.created_at)) {
       map.set(result.case_id, result);
     }
   }

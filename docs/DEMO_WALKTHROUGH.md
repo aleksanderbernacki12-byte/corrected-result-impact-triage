@@ -122,8 +122,8 @@ decision would have flipped.
 
 ## 8. Open an IMMATERIAL case
 
-Go back to the case list, switch the filter to **Immaterial**, and open case
-**P0001**. Same layout, different verdict:
+Click **← Back to case list**, switch the filter to **Immaterial**, and open
+case **P0001**. Same layout, different verdict:
 
 - **Original value**: 3.27 mmol/L, **Correction domain**: [2.77, 3.07]
 - **Reason**: "All admissible corrected values in [2.77, 3.07] remain
@@ -157,10 +157,16 @@ historical decision can't be faithfully reconstructed (in this demo, its
 Back on the case list (any filter), click **Export CSV** in the top right.
 The download reflects whatever status filter is currently active — with no
 filter, it downloads all 1,000 rows; with `Material` selected, it downloads
-exactly those 262. Every row includes the same fields you saw on the case
-detail pages (status, reason, witness/certificate as JSON, evaluator,
-correction hash, timestamp), so the export is self-contained: someone
-reviewing it later doesn't need the running app to understand any row.
+exactly those 262. It holds one row per case (its latest result), ordered by
+case id, so the counts match the Dashboard even after you re-run analysis in
+step 3; the full per-run history stays on each case's Audit history.
+
+Each row carries the case's inputs as well as the verdict: original value,
+unit, case timestamp, correction domain, historical rule id and version,
+historical output, then status, reason, witness/certificate (as JSON),
+evaluator and correction hash. All timestamps are UTC with an explicit
+offset. Someone reviewing the file later doesn't need the running app to
+understand any row.
 
 ---
 

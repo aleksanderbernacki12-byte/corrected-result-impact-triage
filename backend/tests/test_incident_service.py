@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from app.domain.corrections import RelativeIntervalCorrection
 from app.domain.enums import MaterialityStatus
@@ -140,3 +140,35 @@ def test_run_incident_analysis_twice_creates_a_new_result_version_without_deleti
     assert first_run[0].id != second_run[0].id
     stored = incident_service.list_results_for_incident(db_session, "INC-K-001")
     assert len(stored) == 2
+
+
+# --- Timezone round-trip ---------------------------------------------------
+
+def test_a_non_utc_case_timestamp_is_compared_to_rule_validity_in_utc(db_session):
+    # 10:30+02:00 is 08:30 UTC, i.e. before a rule that became valid at 09:00
+    # UTC. SQLite's DateTime drops the offset, so storing the wall-clock time
+    # as-is would make the rule look valid and yield a materiality verdict.
+    incident_service.create_incident(db_session, _incident())
+    rule = _rule().model_copy(update={"valid_from": datetime(2026, 1, 10, 9, 0, tzinfo=timezone.utc)})
+    incident_service.create_rule(db_session, rule)
+    case = _case().model_copy(update={"timestamp": datetime.fromisoformat("2026-01-10T10:30:00+02:00")})
+    incident_service.add_cases(db_session, [case])
+
+    result = incident_service.run_case_analysis(db_session, case.id)
+
+    assert result.status == MaterialityStatus.NON_REPLAYABLE
+
+
+def test_persisted_datetimes_come_back_as_utc_aware(db_session):
+    incident_service.create_incident(db_session, _incident())
+    incident_service.create_rule(db_session, _rule())
+    incident_service.add_cases(db_session, [_case()])
+    incident_service.run_case_analysis(db_session, "P001")
+
+    incident = incident_service.get_incident(db_session, "INC-K-001")
+    rule = incident_service.get_rule(db_session, "RULE-K-V3")
+    case = incident_service.get_case(db_session, "P001")
+    result = incident_service.latest_result_for_case(db_session, "P001")
+
+    for value in (incident.created_at, incident.affected_start, rule.valid_from, case.timestamp, result.created_at):
+        assert value.utcoffset() == timedelta(0)

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -41,6 +42,9 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
 
   return (
     <div className="space-y-6">
+      <Link href={`/incidents/${caseRecord.incident_id}/cases`} className="text-sm text-primary hover:underline">
+        ← Back to case list
+      </Link>
       <Card>
         <CardHeader>
           <CardTitle className="flex flex-wrap items-center gap-2">

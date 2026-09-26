@@ -17,6 +17,12 @@ CSV_COLUMNS = [
     "certificate",
     "evaluator",
     "evaluator_version",
+    "case_timestamp",
+    "original_value",
+    "unit",
+    "correction_domain",
+    "historical_rule_version",
+    "historical_output",
 ]
 
 
@@ -65,16 +71,19 @@ def build_evidence_package(
     )
 
 
-def export_results_csv(results: list[AnalysisResult]) -> str:
+def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, EvidencePackage]]) -> str:
     """CSV export of analysis results (PROJECT_CONTEXT.md section 23, Phase
-    6). witness/certificate are nested objects, so they're serialized as
-    JSON text within their cell rather than flattened - keeps the export
-    lossless without guessing at which witness/certificate keys to promote
-    to columns."""
+    6). witness/certificate/correction_domain are nested objects, so they're
+    serialized as JSON text within their cell rather than flattened - keeps
+    the export lossless without guessing at which keys to promote to columns.
+
+    Each row carries the case inputs and the evidence package's view of them
+    (the same one the Case Detail page renders), so a reviewer can read any
+    row without the running app."""
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=CSV_COLUMNS)
     writer.writeheader()
-    for result in results:
+    for result, case, evidence in entries:
         writer.writerow(
             {
                 "id": result.id,
@@ -89,6 +98,12 @@ def export_results_csv(results: list[AnalysisResult]) -> str:
                 "certificate": json.dumps(result.certificate) if result.certificate is not None else "",
                 "evaluator": result.evaluator,
                 "evaluator_version": result.evaluator_version,
+                "case_timestamp": case.timestamp.isoformat(),
+                "original_value": case.original_value,
+                "unit": case.unit,
+                "correction_domain": json.dumps(evidence.correction_domain) if evidence.correction_domain is not None else "",
+                "historical_rule_version": evidence.historical_rule["version"] if evidence.historical_rule is not None else "",
+                "historical_output": case.historical_output,
             }
         )
     return buffer.getvalue()

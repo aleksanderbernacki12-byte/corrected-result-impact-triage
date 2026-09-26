@@ -1,8 +1,35 @@
+from datetime import datetime, timezone
+from typing import overload
+
 from sqlalchemy.orm import Session
 
 from app.db.models import AnalysisResultORM, HistoricalCaseORM, HistoricalRuleORM, IncidentORM
 from app.domain.models import AnalysisResult, HistoricalCase, HistoricalRule, Incident
 from app.services.analysis_service import analyze_case, analyze_incident
+
+
+# SQLite's DateTime stores wall-clock time and silently drops any offset, so a
+# +02:00 case timestamp would be compared to rule validity two hours off. Store
+# everything as UTC and hand it back UTC-aware; naive input is taken as UTC.
+@overload
+def _to_storage(value: datetime) -> datetime: ...
+@overload
+def _to_storage(value: None) -> None: ...
+def _to_storage(value: datetime | None) -> datetime | None:
+    if value is None or value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+@overload
+def _from_storage(value: datetime) -> datetime: ...
+@overload
+def _from_storage(value: None) -> None: ...
+def _from_storage(value: datetime | None) -> datetime | None:
+    if value is None:
+        return value
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
 
 
 # --- Incident --------------------------------------------------------------
@@ -12,13 +39,13 @@ def _incident_to_orm(incident: Incident) -> IncidentORM:
         id=incident.id,
         name=incident.name,
         description=incident.description,
-        created_at=incident.created_at,
+        created_at=_to_storage(incident.created_at),
         status=incident.status,
         analyte=incident.analyte,
         instrument_id=incident.instrument_id,
         method_id=incident.method_id,
-        affected_start=incident.affected_start,
-        affected_end=incident.affected_end,
+        affected_start=_to_storage(incident.affected_start),
+        affected_end=_to_storage(incident.affected_end),
         correction=incident.correction.model_dump(mode="json"),
         source_document=incident.source_document,
         source_reference=incident.source_reference,
@@ -30,13 +57,13 @@ def _incident_from_orm(orm: IncidentORM) -> Incident:
         id=orm.id,
         name=orm.name,
         description=orm.description,
-        created_at=orm.created_at,
+        created_at=_from_storage(orm.created_at),
         status=orm.status,
         analyte=orm.analyte,
         instrument_id=orm.instrument_id,
         method_id=orm.method_id,
-        affected_start=orm.affected_start,
-        affected_end=orm.affected_end,
+        affected_start=_from_storage(orm.affected_start),
+        affected_end=_from_storage(orm.affected_end),
         correction=orm.correction,
         source_document=orm.source_document,
         source_reference=orm.source_reference,
@@ -66,8 +93,8 @@ def _rule_to_orm(rule: HistoricalRule) -> HistoricalRuleORM:
     return HistoricalRuleORM(
         id=rule.id,
         version=rule.version,
-        valid_from=rule.valid_from,
-        valid_to=rule.valid_to,
+        valid_from=_to_storage(rule.valid_from),
+        valid_to=_to_storage(rule.valid_to),
         definition=rule.definition.model_dump(mode="json"),
         source=rule.source,
         unit=rule.unit,
@@ -78,8 +105,8 @@ def _rule_from_orm(orm: HistoricalRuleORM) -> HistoricalRule:
     return HistoricalRule(
         id=orm.id,
         version=orm.version,
-        valid_from=orm.valid_from,
-        valid_to=orm.valid_to,
+        valid_from=_from_storage(orm.valid_from),
+        valid_to=_from_storage(orm.valid_to),
         definition=orm.definition,
         source=orm.source,
         unit=orm.unit,
@@ -110,7 +137,7 @@ def _case_to_orm(case: HistoricalCase) -> HistoricalCaseORM:
         id=case.id,
         incident_id=case.incident_id,
         patient_ref=case.patient_ref,
-        timestamp=case.timestamp,
+        timestamp=_to_storage(case.timestamp),
         analyte=case.analyte,
         original_value=case.original_value,
         unit=case.unit,
@@ -126,7 +153,7 @@ def _case_from_orm(orm: HistoricalCaseORM) -> HistoricalCase:
         id=orm.id,
         incident_id=orm.incident_id,
         patient_ref=orm.patient_ref,
-        timestamp=orm.timestamp,
+        timestamp=_from_storage(orm.timestamp),
         analyte=orm.analyte,
         original_value=orm.original_value,
         unit=orm.unit,
@@ -165,7 +192,7 @@ def _analysis_result_to_orm(result: AnalysisResult) -> AnalysisResultORM:
         case_id=result.case_id,
         historical_rule_id=result.historical_rule_id,
         correction_hash=result.correction_hash,
-        created_at=result.created_at,
+        created_at=_to_storage(result.created_at),
         status=result.status.value,
         reason=result.reason,
         witness=result.witness,
@@ -182,7 +209,7 @@ def _analysis_result_from_orm(orm: AnalysisResultORM) -> AnalysisResult:
         case_id=orm.case_id,
         historical_rule_id=orm.historical_rule_id,
         correction_hash=orm.correction_hash,
-        created_at=orm.created_at,
+        created_at=_from_storage(orm.created_at),
         status=orm.status,
         reason=orm.reason,
         witness=orm.witness,
@@ -261,6 +288,41 @@ def get_result(db: Session, result_id: str) -> AnalysisResult | None:
     return _analysis_result_from_orm(orm) if orm is not None else None
 
 
+def _latest_result_orm_by_case_id(db: Session, incident_id: str) -> dict[str, AnalysisResultORM]:
+    result_orms = (
+        db.query(AnalysisResultORM)
+        .filter(AnalysisResultORM.incident_id == incident_id)
+        .order_by(AnalysisResultORM.created_at.desc())
+        .all()
+    )
+    latest_by_case_id: dict[str, AnalysisResultORM] = {}
+    for orm in result_orms:
+        latest_by_case_id.setdefault(orm.case_id, orm)  # first-seen wins: already ordered newest-first
+    return latest_by_case_id
+
+
+def list_latest_results_with_cases(
+    db: Session, incident_id: str, status: str | None = None
+) -> list[tuple[HistoricalCase, AnalysisResult]]:
+    """Latest result per analyzed case, ordered by case id, with `status`
+    applied to that latest result - the same view the Dashboard and Case List
+    show. Filtering the full history instead would duplicate re-analyzed
+    cases and let a superseded status leak into a filtered export."""
+    latest_by_case_id = _latest_result_orm_by_case_id(db, incident_id)
+    case_orms = (
+        db.query(HistoricalCaseORM)
+        .filter(HistoricalCaseORM.incident_id == incident_id)
+        .order_by(HistoricalCaseORM.id)
+        .all()
+    )
+    return [
+        (_case_from_orm(case_orm), _analysis_result_from_orm(result_orm))
+        for case_orm in case_orms
+        if (result_orm := latest_by_case_id.get(case_orm.id)) is not None
+        and (status is None or result_orm.status == status)
+    ]
+
+
 def list_cases_page(
     db: Session,
     incident_id: str,
@@ -281,15 +343,7 @@ def list_cases_page(
     case_orms = db.query(HistoricalCaseORM).filter(HistoricalCaseORM.incident_id == incident_id).all()
     total_count = len(case_orms)
 
-    result_orms = (
-        db.query(AnalysisResultORM)
-        .filter(AnalysisResultORM.incident_id == incident_id)
-        .order_by(AnalysisResultORM.created_at.desc())
-        .all()
-    )
-    latest_by_case_id: dict[str, AnalysisResultORM] = {}
-    for orm in result_orms:
-        latest_by_case_id.setdefault(orm.case_id, orm)  # first-seen wins: already ordered newest-first
+    latest_by_case_id = _latest_result_orm_by_case_id(db, incident_id)
 
     case_orms.sort(key=lambda c: c.id)
 
