@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState } from "react";
 import { importCases } from "@/app/actions";
 import { ImportResult } from "@/components/ImportResult";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,21 @@ const fieldClassName =
 
 export function CaseImportForm({ incidentId }: { incidentId: string }) {
   const [result, formAction, isPending] = useActionState(importCases, null);
-  // Controlled: React resets uncontrolled fields after a form action, which
-  // would drop the chosen zone on every rejected upload. (The file input
-  // can't be restored by any means - browsers forbid it.)
-  const [timezone, setTimezone] = useState("");
 
   return (
     <div className="space-y-6">
-      <form action={formAction} className="max-w-xl space-y-4">
+      <form
+        // Submitting via onSubmit rather than action={...}: React resets a
+        // form after an action completes, which would clear the chosen file
+        // and zone on every rejection - exactly when the user wants to fix
+        // the file and resubmit with the same settings.
+        onSubmit={(event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          startTransition(() => formAction(formData));
+        }}
+        className="max-w-xl space-y-4"
+      >
         <input type="hidden" name="incidentId" value={incidentId} />
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">Case CSV</span>
@@ -26,12 +33,7 @@ export function CaseImportForm({ incidentId }: { incidentId: string }) {
         </label>
         <label className="block space-y-1.5">
           <span className="text-sm font-medium">Timestamps without a UTC offset are in</span>
-          <select
-            name="timezone"
-            value={timezone}
-            onChange={(event) => setTimezone(event.target.value)}
-            className={fieldClassName}
-          >
+          <select name="timezone" defaultValue="" className={fieldClassName}>
             <option value="">— Timestamps include a UTC offset —</option>
             {IMPORT_TIMEZONES.map((zone) => (
               <option key={zone} value={zone}>
