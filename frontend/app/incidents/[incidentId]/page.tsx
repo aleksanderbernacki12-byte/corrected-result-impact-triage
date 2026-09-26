@@ -5,7 +5,7 @@ import { describeCorrection } from "@/lib/correction";
 import { formatUtcTimestamp } from "@/lib/utils";
 import { runIncidentAnalysis } from "@/app/actions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -37,10 +37,15 @@ export default async function IncidentPage({ params }: PageProps<"/incidents/[in
           <h1 className="text-2xl font-semibold">{incident.name}</h1>
           <p className="text-muted-foreground">{incident.id}</p>
         </div>
-        <form action={runIncidentAnalysis}>
-          <input type="hidden" name="incidentId" value={incident.id} />
-          <Button type="submit">Run analysis</Button>
-        </form>
+        <div className="flex items-center gap-2">
+          <Link href={`/incidents/${incident.id}/import`} className={buttonVariants({ variant: "outline" })}>
+            Import cases
+          </Link>
+          <form action={runIncidentAnalysis}>
+            <input type="hidden" name="incidentId" value={incident.id} />
+            <Button type="submit">Run analysis</Button>
+          </form>
+        </div>
       </div>
 
       <Card>
