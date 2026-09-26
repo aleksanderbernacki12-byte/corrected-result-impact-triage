@@ -1,7 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { analyzeIncident } from "@/lib/api";
+import { analyzeIncident, importCasesCsv } from "@/lib/api";
+import { isImportTimezone } from "@/lib/importTimezones";
+import type { CaseImportResult } from "@/lib/types";
 
 export async function runIncidentAnalysis(formData: FormData) {
   const incidentId = formData.get("incidentId");
@@ -14,4 +16,30 @@ export async function runIncidentAnalysis(formData: FormData) {
   revalidatePath(`/incidents/${incidentId}`);
   revalidatePath(`/incidents/${incidentId}/cases`);
   revalidatePath("/dashboard");
+}
+
+export async function importCases(_previous: CaseImportResult | null, formData: FormData): Promise<CaseImportResult> {
+  const incidentId = formData.get("incidentId");
+  const file = formData.get("file");
+  const timezone = formData.get("timezone");
+
+  if (typeof incidentId !== "string" || !incidentId) {
+    return { kind: "failed", message: "Missing incident." };
+  }
+  if (!(file instanceof File) || file.size === 0) {
+    return { kind: "rejected", errors: ["Choose a non-empty CSV file."] };
+  }
+  // "" is the form's "timestamps include a UTC offset" option.
+  if (typeof timezone !== "string" || (timezone !== "" && !isImportTimezone(timezone))) {
+    return { kind: "failed", message: "Unsupported timezone." };
+  }
+
+  const result = await importCasesCsv(incidentId, file, timezone === "" ? null : timezone);
+
+  if (result.kind === "imported") {
+    revalidatePath(`/incidents/${incidentId}`);
+    revalidatePath(`/incidents/${incidentId}/cases`);
+    revalidatePath("/dashboard");
+  }
+  return result;
 }
