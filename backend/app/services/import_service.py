@@ -144,9 +144,11 @@ def parse_cases_csv(
         if isinstance(timestamp, str):
             row_errors.append(timestamp)
         elif not affected_start <= timestamp <= affected_end:
+            # Quote the value as written: with ?timezone= the UTC form differs
+            # from what the user sees in their own file.
             row_errors.append(
-                f"timestamp {timestamp.isoformat()} is outside the incident's affected period "
-                f"({affected_start.isoformat()} – {affected_end.isoformat()})"
+                f"timestamp '{fields['timestamp']}' ({timestamp:%Y-%m-%d %H:%M} UTC) is outside the incident's "
+                f"affected period ({affected_start:%Y-%m-%d %H:%M} – {affected_end:%Y-%m-%d %H:%M} UTC)"
             )
 
         if row_errors:

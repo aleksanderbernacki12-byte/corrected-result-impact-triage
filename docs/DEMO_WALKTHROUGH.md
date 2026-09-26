@@ -1,6 +1,6 @@
 # Demo Walkthrough
 
-Target time: 5-7 minutes. No developer assistance or source code required.
+Target time: 7-9 minutes. No developer assistance or source code required.
 
 Everything in this incident is **synthetic demonstration data** — generated, not
 observed. The numbers below (case counts, percentages, example case IDs) come
@@ -168,12 +168,59 @@ evaluator and correction hash. All timestamps are UTC with an explicit
 offset. Someone reviewing the file later doesn't need the running app to
 understand any row.
 
+## 12. Import your own cases
+
+This is the step a partner cares about most: getting *their* data in. The
+two files in `sample_data/import_examples/` are shaped like a Swedish
+laboratory system's Excel export: semicolon-separated, decimal commas
+(`6,27`), and local wall-clock times with no UTC offset.
+
+Go back to the incident page and click **Import cases**.
+
+**First, the file with errors.** Choose
+`potassium_demo_upload_with_errors.csv`, set *Timestamps without a UTC
+offset are in* to **Europe/Stockholm**, and click **Import cases**. The
+result is "Nothing was imported — 3 problems":
+
+| Line | Problem |
+|---|---|
+| 7 | original_value '<3,0' is censored — a below-reporting-limit value can't be replayed as an exact number |
+| 8 | analyte 'Na' does not match the incident's analyte 'K' |
+| 10 | timestamp '2026-02-05 09:25' (08:25 UTC) is outside the incident's affected period |
+
+Nothing is stored, not even the seven valid rows. A file that needs fixing
+is never half-imported. The file and the timezone stay selected, so you can
+correct the file and upload it again right away.
+
+**Then, the corrected file.** Choose `potassium_demo_upload.csv` (same ten
+cases, three problems fixed), keep **Europe/Stockholm**, and click **Import
+cases**. You'll see "Imported 10 cases." The local time `2026-02-02 08:15`
+is stored as `07:15 UTC`, and `6,27` is stored as 6.27.
+
+Click **Run analysis**. You land on the Dashboard with the ten new cases
+included:
+
+| Metric | Value |
+|---|---|
+| Total affected | 1010 |
+| Material | 266 (+4: U001, U003, U005, U008) |
+| Immaterial | 643 (+5) |
+| Indeterminate | 50 |
+| Non-replayable | 51 (+1: U010 has no historical rule id) |
+| Review queue | 367 |
+| Review Compression Ratio | 63.7% |
+
+Case ids are unique across the whole app, so uploading the same file twice
+is refused with a clear conflict message. To run this step again, reset the
+demo (`docker compose down -v`, then the setup commands).
+
 ---
 
 ## What this demo does not do
 
 - It does not make or imply a clinical recommendation about any patient.
-- It does not claim any of these 1,000 cases are real.
+- It does not claim any of these 1,000 cases, or the ten example upload
+  cases in step 12, are real.
 - It does not extrapolate beyond the modeled correction — MATERIAL/IMMATERIAL
   are statements about the *documented* correction range only.
 
