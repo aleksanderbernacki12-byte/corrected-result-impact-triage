@@ -3,7 +3,7 @@
 Retrospective materiality triage for corrected laboratory results. See
 [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md) for the full specification.
 
-## Status: Gate 33 (import hardening) complete
+## Status: Gate 33 (import hardening) complete, case import page added
 
 Implemented: the deterministic materiality engine (Phase 1), the
 incident-level entities and bulk-analysis service (Phase 2), the
@@ -20,7 +20,9 @@ dataset, and visible safety language (see
 no-developer-assistance-needed tour). Gate 32 fixed a timezone path to a
 false `IMMATERIAL` and made the CSV export reviewable on its own; Gate 33
 hardened the case import against real laboratory-system exports (see
-[`docs/GATE_33_REPORT.md`](./docs/GATE_33_REPORT.md)).
+[`docs/GATE_33_REPORT.md`](./docs/GATE_33_REPORT.md)). After Gate 33, a case
+import page (`/incidents/{id}/import`) lets a partner upload their CSV from
+the browser and see any row errors as a table.
 
 ## Running the full stack
 
