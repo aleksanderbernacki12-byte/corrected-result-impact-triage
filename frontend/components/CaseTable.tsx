@@ -62,7 +62,7 @@ export function CaseTable({ incident, items }: CaseTableProps) {
           return (
             <TableRow key={c.id}>
               <TableCell className="font-medium">
-                <Link href={`/cases/${c.id}`} className="hover:underline">
+                <Link href={`/incidents/${encodeURIComponent(c.incident_id)}/cases/${encodeURIComponent(c.id)}`} className="hover:underline">
                   {c.id}
                 </Link>
               </TableCell>

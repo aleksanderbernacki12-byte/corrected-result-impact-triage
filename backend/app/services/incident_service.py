@@ -173,19 +173,27 @@ def add_cases(db: Session, cases: list[HistoricalCase]) -> list[HistoricalCase]:
     return [_case_from_orm(orm) for orm in orms]
 
 
-def find_existing_case_ids(db: Session, case_ids: list[str]) -> dict[str, str]:
-    """{case_id: owning incident_id} for any of `case_ids` already stored.
-    Chunked to stay under SQLite's bound-parameter limit on large imports."""
-    existing: dict[str, str] = {}
+def find_existing_case_ids(db: Session, incident_id: str, case_ids: list[str]) -> list[str]:
+    """The ids among `case_ids` already stored in this incident. Chunked to
+    stay under SQLite's bound-parameter limit on large imports."""
+    existing: list[str] = []
     for start in range(0, len(case_ids), 500):
         chunk = case_ids[start : start + 500]
-        rows = db.query(HistoricalCaseORM.id, HistoricalCaseORM.incident_id).filter(HistoricalCaseORM.id.in_(chunk)).all()
-        existing.update({case_id: incident_id for case_id, incident_id in rows})
-    return existing
+        rows = (
+            db.query(HistoricalCaseORM.id)
+            .filter(HistoricalCaseORM.incident_id == incident_id, HistoricalCaseORM.id.in_(chunk))
+            .all()
+        )
+        existing.extend(case_id for (case_id,) in rows)
+    return sorted(existing)
 
 
-def get_case(db: Session, case_id: str) -> HistoricalCase | None:
-    orm = db.get(HistoricalCaseORM, case_id)
+def get_case(db: Session, incident_id: str, case_id: str) -> HistoricalCase | None:
+    orm = (
+        db.query(HistoricalCaseORM)
+        .filter(HistoricalCaseORM.incident_id == incident_id, HistoricalCaseORM.id == case_id)
+        .one_or_none()
+    )
     return _case_from_orm(orm) if orm is not None else None
 
 
@@ -249,10 +257,10 @@ def run_incident_analysis(db: Session, incident_id: str) -> list[AnalysisResult]
     return results
 
 
-def run_case_analysis(db: Session, case_id: str) -> AnalysisResult:
-    case = get_case(db, case_id)
+def run_case_analysis(db: Session, incident_id: str, case_id: str) -> AnalysisResult:
+    case = get_case(db, incident_id, case_id)
     if case is None:
-        raise ValueError(f"Case '{case_id}' does not exist")
+        raise ValueError(f"Case '{case_id}' does not exist in incident '{incident_id}'")
 
     incident = get_incident(db, case.incident_id)
     if incident is None:
@@ -274,20 +282,20 @@ def list_results_for_incident(db: Session, incident_id: str, status: str | None 
     return [_analysis_result_from_orm(orm) for orm in query.all()]
 
 
-def results_for_case(db: Session, case_id: str) -> list[AnalysisResult]:
+def results_for_case(db: Session, incident_id: str, case_id: str) -> list[AnalysisResult]:
     orms = (
         db.query(AnalysisResultORM)
-        .filter(AnalysisResultORM.case_id == case_id)
+        .filter(AnalysisResultORM.incident_id == incident_id, AnalysisResultORM.case_id == case_id)
         .order_by(AnalysisResultORM.created_at.desc())
         .all()
     )
     return [_analysis_result_from_orm(orm) for orm in orms]
 
 
-def latest_result_for_case(db: Session, case_id: str) -> AnalysisResult | None:
+def latest_result_for_case(db: Session, incident_id: str, case_id: str) -> AnalysisResult | None:
     orm = (
         db.query(AnalysisResultORM)
-        .filter(AnalysisResultORM.case_id == case_id)
+        .filter(AnalysisResultORM.incident_id == incident_id, AnalysisResultORM.case_id == case_id)
         .order_by(AnalysisResultORM.created_at.desc())
         .first()
     )

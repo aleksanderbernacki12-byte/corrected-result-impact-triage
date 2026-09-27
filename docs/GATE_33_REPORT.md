@@ -58,7 +58,7 @@ Live check, Docker stack: a semicolon file with `6,27`, `mmol/l` and local time 
 ## 5. Known limitations (not fixed)
 
 - **Censored values are rejected, not modeled.** A partner has to remove or resolve `<2.0` rows before import, and they then disappear from the incident's totals. Modeling them as one-sided intervals would be a new engine feature.
-- **Case ids are global primary keys** (Gate 30 finding 7). A collision is now a clear `409`, but two incidents still can't share `P0001`.
+- ~~**Case ids are global primary keys** (Gate 30 finding 7). A collision is now a clear `409`, but two incidents still can't share `P0001`.~~ Fixed afterwards: case ids are unique per incident and the per-case routes moved under `/api/incidents/{id}/cases/{case_id}`.
 - ~~**No upload UI.** Import is API or seed script only, so the row errors reach the user as JSON or as terminal output.~~ Added afterwards: the incident page links to an import page (`/incidents/{id}/import`) that shows row errors as a table (see `docs/DEMO_WALKTHROUGH.md` step 12).
 - ~~`pandas` is no longer imported anywhere in `app/` but is still pinned in `requirements.txt`.~~ Removed afterwards, together with its only-transitive dependencies (numpy, python-dateutil, six). The backend image shrank from 527 MB to 337 MB. `zoneinfo` uses the base image's system tzdata.
 

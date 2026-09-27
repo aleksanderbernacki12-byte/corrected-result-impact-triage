@@ -110,7 +110,7 @@ def test_add_cases_and_list_cases_for_incident(db_session):
 
 
 def test_get_case_returns_none_when_missing(db_session):
-    assert incident_service.get_case(db_session, "does-not-exist") is None
+    assert incident_service.get_case(db_session, "INC-K-001", "does-not-exist") is None
 
 
 # --- Bulk analysis orchestration (persists AnalysisResult rows) -----------
@@ -155,7 +155,7 @@ def test_a_non_utc_case_timestamp_is_compared_to_rule_validity_in_utc(db_session
     case = _case().model_copy(update={"timestamp": datetime.fromisoformat("2026-01-10T10:30:00+02:00")})
     incident_service.add_cases(db_session, [case])
 
-    result = incident_service.run_case_analysis(db_session, case.id)
+    result = incident_service.run_case_analysis(db_session, case.incident_id, case.id)
 
     assert result.status == MaterialityStatus.NON_REPLAYABLE
 
@@ -164,12 +164,12 @@ def test_persisted_datetimes_come_back_as_utc_aware(db_session):
     incident_service.create_incident(db_session, _incident())
     incident_service.create_rule(db_session, _rule())
     incident_service.add_cases(db_session, [_case()])
-    incident_service.run_case_analysis(db_session, "P001")
+    incident_service.run_case_analysis(db_session, "INC-K-001", "P001")
 
     incident = incident_service.get_incident(db_session, "INC-K-001")
     rule = incident_service.get_rule(db_session, "RULE-K-V3")
-    case = incident_service.get_case(db_session, "P001")
-    result = incident_service.latest_result_for_case(db_session, "P001")
+    case = incident_service.get_case(db_session, "INC-K-001", "P001")
+    result = incident_service.latest_result_for_case(db_session, "INC-K-001", "P001")
 
     for value in (incident.created_at, incident.affected_start, rule.valid_from, case.timestamp, result.created_at):
         assert value.utcoffset() == timedelta(0)

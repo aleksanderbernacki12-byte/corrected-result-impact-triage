@@ -246,7 +246,7 @@ def test_reimporting_existing_case_ids_is_a_conflict_not_a_crash(client):
     response = _import_rows(client, _row())
 
     assert response.status_code == 409
-    assert "already exists (incident 'INC-K-001')" in _errors(response)[0]
+    assert _errors(response) == ["case_id 'A' already exists in this incident"]
 
 
 def test_one_bad_row_means_nothing_is_imported_and_every_problem_is_listed(client):

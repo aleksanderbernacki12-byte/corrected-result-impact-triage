@@ -18,11 +18,11 @@ def analyze_incident(incident_id: str, db: Session = Depends(get_db)) -> list[An
     return incident_service.run_incident_analysis(db, incident_id)
 
 
-@router.post("/cases/{case_id}/analyze", response_model=AnalysisResult)
-def analyze_case(case_id: str, db: Session = Depends(get_db)) -> AnalysisResult:
-    if incident_service.get_case(db, case_id) is None:
-        raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
-    return incident_service.run_case_analysis(db, case_id)
+@router.post("/incidents/{incident_id}/cases/{case_id}/analyze", response_model=AnalysisResult)
+def analyze_case(incident_id: str, case_id: str, db: Session = Depends(get_db)) -> AnalysisResult:
+    if incident_service.get_case(db, incident_id, case_id) is None:
+        raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found in incident '{incident_id}'")
+    return incident_service.run_case_analysis(db, incident_id, case_id)
 
 
 @router.get("/incidents/{incident_id}/results", response_model=list[AnalysisResult])
@@ -56,17 +56,17 @@ def export_incident_results(
     )
 
 
-@router.get("/cases/{case_id}/result", response_model=AnalysisResult)
-def get_case_result(case_id: str, db: Session = Depends(get_db)) -> AnalysisResult:
-    result = incident_service.latest_result_for_case(db, case_id)
+@router.get("/incidents/{incident_id}/cases/{case_id}/result", response_model=AnalysisResult)
+def get_case_result(incident_id: str, case_id: str, db: Session = Depends(get_db)) -> AnalysisResult:
+    result = incident_service.latest_result_for_case(db, incident_id, case_id)
     if result is None:
         raise HTTPException(status_code=404, detail=f"No analysis result for case '{case_id}'")
     return result
 
 
-@router.get("/cases/{case_id}/results", response_model=list[AnalysisResult])
-def get_case_results(case_id: str, db: Session = Depends(get_db)) -> list[AnalysisResult]:
-    return incident_service.results_for_case(db, case_id)
+@router.get("/incidents/{incident_id}/cases/{case_id}/results", response_model=list[AnalysisResult])
+def get_case_results(incident_id: str, case_id: str, db: Session = Depends(get_db)) -> list[AnalysisResult]:
+    return incident_service.results_for_case(db, incident_id, case_id)
 
 
 @router.get("/results/{result_id}/evidence", response_model=EvidencePackage)
@@ -75,7 +75,7 @@ def get_evidence(result_id: str, db: Session = Depends(get_db)) -> EvidencePacka
     if result is None:
         raise HTTPException(status_code=404, detail=f"Result '{result_id}' not found")
 
-    case = incident_service.get_case(db, result.case_id)
+    case = incident_service.get_case(db, result.incident_id, result.case_id)
     incident = incident_service.get_incident(db, result.incident_id)
     rule = incident_service.get_rule(db, result.historical_rule_id) if result.historical_rule_id else None
 

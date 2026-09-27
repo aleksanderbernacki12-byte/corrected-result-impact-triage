@@ -38,16 +38,11 @@ def import_cases(
     except CaseImportError as error:
         raise HTTPException(status_code=422, detail={"errors": error.errors})
 
-    existing = incident_service.find_existing_case_ids(db, [case.id for case in cases])
+    existing = incident_service.find_existing_case_ids(db, incident_id, [case.id for case in cases])
     if existing:
         raise HTTPException(
             status_code=409,
-            detail={
-                "errors": [
-                    f"case_id '{case_id}' already exists (incident '{owner}'); case ids must be unique across incidents"
-                    for case_id, owner in sorted(existing.items())
-                ]
-            },
+            detail={"errors": [f"case_id '{case_id}' already exists in this incident" for case_id in existing]},
         )
     return incident_service.add_cases(db, cases)
 
@@ -91,9 +86,11 @@ def get_cases_page(
     )
 
 
-@router.get("/cases/{case_id}", response_model=HistoricalCase)
-def get_case(case_id: str, db: Session = Depends(get_db)) -> HistoricalCase:
-    case = incident_service.get_case(db, case_id)
+# Declared after /cases/page, so a lab case_id of literally "page" is only
+# reachable through the case list, not this route.
+@router.get("/incidents/{incident_id}/cases/{case_id}", response_model=HistoricalCase)
+def get_case(incident_id: str, case_id: str, db: Session = Depends(get_db)) -> HistoricalCase:
+    case = incident_service.get_case(db, incident_id, case_id)
     if case is None:
-        raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
+        raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found in incident '{incident_id}'")
     return case

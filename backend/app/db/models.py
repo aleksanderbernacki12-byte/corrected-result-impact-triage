@@ -31,8 +31,9 @@ class IncidentORM(Base):
 class HistoricalCaseORM(Base):
     __tablename__ = "historical_cases"
 
+    # The lab's own case_id is only unique within one incident.
     id: Mapped[str] = mapped_column(String, primary_key=True)
-    incident_id: Mapped[str] = mapped_column(String, index=True)
+    incident_id: Mapped[str] = mapped_column(String, primary_key=True, index=True)
     patient_ref: Mapped[str] = mapped_column(String)
     timestamp: Mapped[datetime] = mapped_column(DateTime)
 

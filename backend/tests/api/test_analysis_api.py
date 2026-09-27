@@ -59,7 +59,7 @@ def test_get_case_result_returns_the_latest_analysis_for_that_case(client):
     _seed_demo_incident(client)
     client.post("/api/incidents/INC-K-001/analyze")
 
-    response = client.get("/api/cases/A/result")
+    response = client.get("/api/incidents/INC-K-001/cases/A/result")
 
     assert response.status_code == 200
     assert response.json()["case_id"] == "A"
@@ -69,7 +69,7 @@ def test_get_case_result_returns_the_latest_analysis_for_that_case(client):
 def test_get_case_result_returns_404_when_never_analyzed(client):
     _seed_demo_incident(client)
 
-    response = client.get("/api/cases/A/result")
+    response = client.get("/api/incidents/INC-K-001/cases/A/result")
 
     assert response.status_code == 404
 
@@ -79,7 +79,7 @@ def test_get_case_results_returns_full_audit_history_newest_first(client):
     client.post("/api/incidents/INC-K-001/analyze")
     client.post("/api/incidents/INC-K-001/analyze")  # rerun creates a second version
 
-    response = client.get("/api/cases/A/results")
+    response = client.get("/api/incidents/INC-K-001/cases/A/results")
 
     assert response.status_code == 200
     results = response.json()
@@ -91,7 +91,7 @@ def test_get_case_results_returns_full_audit_history_newest_first(client):
 def test_get_case_results_returns_empty_list_when_never_analyzed(client):
     _seed_demo_incident(client)
 
-    response = client.get("/api/cases/A/results")
+    response = client.get("/api/incidents/INC-K-001/cases/A/results")
 
     assert response.status_code == 200
     assert response.json() == []
@@ -100,7 +100,7 @@ def test_get_case_results_returns_empty_list_when_never_analyzed(client):
 def test_get_evidence_for_a_result_includes_full_explanation(client):
     _seed_demo_incident(client)
     client.post("/api/incidents/INC-K-001/analyze")
-    case_result = client.get("/api/cases/C/result").json()
+    case_result = client.get("/api/incidents/INC-K-001/cases/C/result").json()
 
     response = client.get(f"/api/results/{case_result['id']}/evidence")
 
@@ -177,3 +177,37 @@ def test_filtered_export_uses_each_cases_latest_status_not_its_history(client):
 
     case_ids = [row.split(",")[2] for row in response.text.strip().splitlines()[1:]]
     assert case_ids == ["D"]
+
+
+def test_two_incidents_can_share_a_case_id_without_mixing_cases_or_results(client):
+    _seed_demo_incident(client)
+    client.post("/api/incidents", json={**INCIDENT_PAYLOAD, "id": "INC-K-002"})
+    other_csv = DEMO_CSV.replace("K,4.4,", "K,7.9,").replace("ROUTINE\n", "CRITICAL\n", 1)
+    import_response = client.post(
+        "/api/incidents/INC-K-002/cases/import",
+        files={"file": ("cases.csv", io.BytesIO(other_csv.encode()), "text/csv")},
+    )
+    assert import_response.status_code == 201
+
+    client.post("/api/incidents/INC-K-001/analyze")
+    client.post("/api/incidents/INC-K-002/analyze")
+
+    first_case = client.get("/api/incidents/INC-K-001/cases/A").json()
+    second_case = client.get("/api/incidents/INC-K-002/cases/A").json()
+    assert (first_case["incident_id"], first_case["original_value"]) == ("INC-K-001", 4.4)
+    assert (second_case["incident_id"], second_case["original_value"]) == ("INC-K-002", 7.9)
+
+    first_history = client.get("/api/incidents/INC-K-001/cases/A/results").json()
+    assert [r["incident_id"] for r in first_history] == ["INC-K-001"]
+
+    second_result = client.get("/api/incidents/INC-K-002/cases/A/result").json()
+    evidence = client.get(f"/api/results/{second_result['id']}/evidence").json()
+    assert evidence["original"] == {"potassium": 7.9}
+
+
+def test_case_routes_return_404_for_a_case_in_another_incident(client):
+    _seed_demo_incident(client)
+    client.post("/api/incidents", json={**INCIDENT_PAYLOAD, "id": "INC-K-002"})
+
+    assert client.get("/api/incidents/INC-K-002/cases/A").status_code == 404
+    assert client.post("/api/incidents/INC-K-002/cases/A/analyze").status_code == 404

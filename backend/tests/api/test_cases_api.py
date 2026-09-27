@@ -60,14 +60,14 @@ def test_get_case_returns_the_case(client):
         files={"file": ("cases.csv", io.BytesIO(CSV_CONTENT.encode()), "text/csv")},
     )
 
-    response = client.get("/api/cases/P001")
+    response = client.get("/api/incidents/INC-K-001/cases/P001")
 
     assert response.status_code == 200
     assert response.json()["original_value"] == 4.4
 
 
 def test_get_case_returns_404_when_missing(client):
-    response = client.get("/api/cases/does-not-exist")
+    response = client.get("/api/incidents/INC-K-001/cases/does-not-exist")
 
     assert response.status_code == 404
 

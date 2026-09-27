@@ -190,12 +190,12 @@ class TestPaginationDedupesToLatestResult:
         case = _case(0, incident.id, 4.4, rule.definition.label_for(4.4))
         incident_service.add_cases(db_session, [case])
 
-        first_result = incident_service.run_case_analysis(db_session, case.id)
+        first_result = incident_service.run_case_analysis(db_session, case.incident_id, case.id)
         # simulate the correction being revised: same case, different (fresh) analysis result
         import time
 
         time.sleep(0.001)
-        second_result = incident_service.run_case_analysis(db_session, case.id)
+        second_result = incident_service.run_case_analysis(db_session, case.incident_id, case.id)
 
         items, _, _ = incident_service.list_cases_page(db_session, incident.id, page=1, page_size=50)
         assert len(items) == 1

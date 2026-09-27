@@ -81,21 +81,28 @@ GET    /api/rules/{id}
 POST   /api/incidents/{id}/cases/import     # multipart CSV upload, optional ?timezone=Europe/Stockholm
 GET    /api/incidents/{id}/cases            # list cases for an incident (unpaginated)
 GET    /api/incidents/{id}/cases/page       # paginated + server-filtered, latest result per case (Gate 31)
-GET    /api/cases/{id}                      # a single case
+GET    /api/incidents/{id}/cases/{case_id}  # a single case
 
 POST   /api/incidents/{id}/analyze          # bulk analysis, persists AnalysisResult rows
-POST   /api/cases/{id}/analyze              # single-case analysis
+POST   /api/incidents/{id}/cases/{case_id}/analyze   # single-case analysis
 
 GET    /api/incidents/{id}/results?status=MATERIAL
-GET    /api/cases/{id}/result               # latest result for one case
-GET    /api/cases/{id}/results              # full audit history for one case
+GET    /api/incidents/{id}/cases/{case_id}/result    # latest result for one case
+GET    /api/incidents/{id}/cases/{case_id}/results   # full audit history for one case
 GET    /api/results/{id}/evidence           # full evidence package
 GET    /api/incidents/{id}/results/export   # CSV download, optional ?status filter
 ```
 
-The three GET routes and `/api/cases/{id}/results` were added during Phase 5
-because the frontend's Case list and Case detail screens (section 14) had no
-way to fetch that data otherwise.
+The three GET routes and the per-case `/results` route were added during
+Phase 5 because the frontend's Case list and Case detail screens (section 14)
+had no way to fetch that data otherwise.
+
+A `case_id` is the laboratory's own identifier and only has to be unique
+within one incident, so every per-case route sits under its incident. Two
+incidents can both contain `P0001`; importing a `case_id` that already exists
+in the same incident is a `409`. Databases created before this change used a
+global case key and have no migration: delete the SQLite file (or run
+`docker compose down -v`) and seed again.
 
 ### Case CSV import
 

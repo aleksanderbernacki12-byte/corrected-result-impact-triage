@@ -76,8 +76,10 @@ export function getCasesPage(
   return apiFetch<CaseListPage>(`/api/incidents/${encodeURIComponent(incidentId)}/cases/page?${params.toString()}`);
 }
 
-export function getCase(caseId: string): Promise<HistoricalCase | null> {
-  return apiFetchOrNull<HistoricalCase>(`/api/cases/${encodeURIComponent(caseId)}`);
+export function getCase(incidentId: string, caseId: string): Promise<HistoricalCase | null> {
+  return apiFetchOrNull<HistoricalCase>(
+    `/api/incidents/${encodeURIComponent(incidentId)}/cases/${encodeURIComponent(caseId)}`,
+  );
 }
 
 export function listResultsForIncident(incidentId: string, status?: MaterialityStatus): Promise<AnalysisResult[]> {
@@ -85,12 +87,16 @@ export function listResultsForIncident(incidentId: string, status?: MaterialityS
   return apiFetch<AnalysisResult[]>(`/api/incidents/${encodeURIComponent(incidentId)}/results${query}`);
 }
 
-export function getCaseResult(caseId: string): Promise<AnalysisResult | null> {
-  return apiFetchOrNull<AnalysisResult>(`/api/cases/${encodeURIComponent(caseId)}/result`);
+export function getCaseResult(incidentId: string, caseId: string): Promise<AnalysisResult | null> {
+  return apiFetchOrNull<AnalysisResult>(
+    `/api/incidents/${encodeURIComponent(incidentId)}/cases/${encodeURIComponent(caseId)}/result`,
+  );
 }
 
-export function listResultsForCase(caseId: string): Promise<AnalysisResult[]> {
-  return apiFetch<AnalysisResult[]>(`/api/cases/${encodeURIComponent(caseId)}/results`);
+export function listResultsForCase(incidentId: string, caseId: string): Promise<AnalysisResult[]> {
+  return apiFetch<AnalysisResult[]>(
+    `/api/incidents/${encodeURIComponent(incidentId)}/cases/${encodeURIComponent(caseId)}/results`,
+  );
 }
 
 export function getEvidence(resultId: string): Promise<EvidencePackage | null> {
