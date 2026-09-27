@@ -210,8 +210,8 @@ included:
 | Review queue | 367 |
 | Review Compression Ratio | 63.7% |
 
-Case ids are unique across the whole app, so uploading the same file twice
-is refused with a clear conflict message. To run this step again, reset the
+Case ids are unique within an incident, so uploading the same file twice
+to this incident is refused with a clear conflict message. To run this step again, reset the
 demo (`docker compose down -v`, then the setup commands).
 
 ---

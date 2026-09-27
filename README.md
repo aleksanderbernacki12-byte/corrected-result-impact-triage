@@ -127,7 +127,8 @@ stored and the response (`422`, or `409` for case ids that already exist) is
   values such as `<2.0`, which can't be replayed as an exact value.
 - **Analyte** must match the incident's (case-insensitive). Surrounding
   whitespace is stripped from every cell.
-- Case ids are unique across all incidents.
+- Case ids are unique within an incident: importing the same ids into the
+  same incident again is a `409`, but two incidents can both have a `P0001`.
 
 Numeric historical rules (`interval`, `threshold`) need a `unit`: without
 one, analysis can't confirm the case is in the same unit as the bands and
