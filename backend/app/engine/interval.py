@@ -11,6 +11,22 @@ EVALUATOR_VERSION = "1.0.0"
 _SUPPORTED_CORRECTIONS = (ExactCorrection, IntervalCorrection, RelativeIntervalCorrection)
 
 
+def _interior_witness(rule: IntervalRule, lo: float, hi: float, original_label: str) -> tuple[float | None, str | None]:
+    """A point of [lo, hi] whose band label differs from original_label, or
+    (None, None) if every band the domain reaches carries that label."""
+    for band in rule.bands:
+        if band.label == original_label:
+            continue
+        start = lo if band.min is None else max(lo, band.min)
+        end = hi if band.max is None else min(hi, band.max)
+        if start > end:
+            continue
+        for candidate in (start, end, (start + end) / 2):
+            if band.contains(candidate):
+                return candidate, band.label
+    return None, None
+
+
 def evaluate_interval(rule: IntervalRule, correction, original_input: float) -> MaterialityResult:
     if not isinstance(correction, _SUPPORTED_CORRECTIONS):
         return MaterialityResult(
@@ -37,10 +53,6 @@ def evaluate_interval(rule: IntervalRule, correction, original_input: float) -> 
     label_lo = rule.label_for(lo)
     label_hi = rule.label_for(hi)
 
-    # IntervalRule bands are validated (at construction) to be contiguous,
-    # non-overlapping and strictly increasing, so the label is monotonic in
-    # x. Checking the two domain endpoints is therefore sufficient to prove
-    # invariance over the whole (possibly multi-band) interval.
     if label_lo is None or label_hi is None or original_label is None:
         return MaterialityResult(
             status=MaterialityStatus.INDETERMINATE,
@@ -54,7 +66,10 @@ def evaluate_interval(rule: IntervalRule, correction, original_input: float) -> 
     elif label_hi != original_label:
         witness_value, witness_label = hi, label_hi
     else:
-        witness_value = None
+        # Equal endpoint labels don't prove invariance: a label may recur on
+        # non-adjacent bands (e.g. "call the clinician" for both critically
+        # low and critically high), with a different band in between.
+        witness_value, witness_label = _interior_witness(rule, lo, hi, original_label)
 
     if witness_value is None:
         return MaterialityResult(

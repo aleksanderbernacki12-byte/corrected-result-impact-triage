@@ -38,6 +38,17 @@ def oracle_materiality(rule, correction, original_input: float) -> MaterialitySt
         step = (hi - lo) / (SAMPLES_PER_DOMAIN - 1)
         sample_points = [lo + step * i for i in range(SAMPLES_PER_DOMAIN)]
         sample_points[-1] = hi  # avoid float accumulation drift missing the exact endpoint
+        # An evenly spaced grid can step over a band narrower than its step.
+        # Adding every band boundary inside the domain, then the midpoint of
+        # each neighbouring pair, puts at least one sample in every band the
+        # domain reaches.
+        if isinstance(rule, IntervalRule):
+            all_boundaries = [band.min for band in rule.bands if band.min is not None]
+        else:
+            all_boundaries = [rule.threshold]
+        boundaries = [b for b in all_boundaries if lo <= b <= hi]
+        points = sorted(set(sample_points + boundaries))
+        sample_points = points + [(a + b) / 2 for a, b in zip(points, points[1:])]
 
     labels = {rule.label_for(x) for x in sample_points}
     if labels == {original_label}:
@@ -77,7 +88,9 @@ def interval_rules(draw):
         hi = boundaries[i] if i < len(boundaries) else None
         bands.append(
             IntervalBand(
-                label=f"BAND{i}",
+                # A small alphabet lets a label recur on non-adjacent bands,
+                # which real rules do (e.g. CALL for both critically low and high).
+                label=draw(st.sampled_from(["A", "B", "C"])),
                 min=lo,
                 min_inclusive=True,
                 max=hi,

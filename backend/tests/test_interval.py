@@ -79,3 +79,43 @@ def test_reason_text_has_no_floating_point_artifacts():
     assert "3.7199999999999998" not in result.reason
     assert "3.72" in result.reason
     assert result.certificate["domain"] == [3.7199999999999998, 4.02]
+
+
+# A label can recur on non-adjacent bands (e.g. "call the clinician" for both
+# critically low and critically high), so the label is not monotonic in x and
+# equal endpoint labels don't prove invariance over the whole domain.
+
+def _call_rule() -> IntervalRule:
+    return IntervalRule(
+        field="potassium",
+        bands=[
+            IntervalBand(label="CALL", max=3.0, max_inclusive=False),
+            IntervalBand(label="NO_CALL", min=3.0, min_inclusive=True, max=6.0, max_inclusive=False),
+            IntervalBand(label="CALL", min=6.0, min_inclusive=True),
+        ],
+    )
+
+
+def test_a_domain_spanning_a_different_middle_band_is_material_even_when_both_ends_agree():
+    result = evaluate_materiality(_call_rule(), IntervalCorrection(low=2.5, high=6.5), 6.2)
+
+    assert result.status == MaterialityStatus.MATERIAL
+    witness = result.witness["potassium"]
+    assert 2.5 <= witness <= 6.5
+    assert _call_rule().label_for(witness) == "NO_CALL"
+
+
+def test_a_repeated_label_domain_that_stays_inside_one_band_is_still_immaterial():
+    result = evaluate_materiality(_call_rule(), RelativeIntervalCorrection(subtract_min=0.1, subtract_max=0.3), 7.0)
+
+    assert result.status == MaterialityStatus.IMMATERIAL
+
+
+def test_a_middle_band_touched_only_at_its_excluded_boundary_is_not_a_witness():
+    # [2.0, 3.0] reaches 3.0, which belongs to NO_CALL (min inclusive), so this
+    # one must be MATERIAL; but a domain ending just below 3.0 must not be.
+    touching = evaluate_materiality(_call_rule(), IntervalCorrection(low=2.0, high=3.0), 2.5)
+    below = evaluate_materiality(_call_rule(), IntervalCorrection(low=2.0, high=2.99), 2.5)
+
+    assert touching.status == MaterialityStatus.MATERIAL
+    assert below.status == MaterialityStatus.IMMATERIAL
