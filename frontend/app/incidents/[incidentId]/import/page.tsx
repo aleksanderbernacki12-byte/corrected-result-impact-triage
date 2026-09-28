@@ -2,9 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CaseImportForm } from "@/components/CaseImportForm";
 import { getIncident } from "@/lib/api";
+import { fetchCurrentUser } from "@/lib/auth-api";
 import { formatUtcTimestamp } from "@/lib/utils";
 
 export default async function CaseImportPage({ params }: PageProps<"/incidents/[incidentId]/import">) {
+  const user = await fetchCurrentUser();
+  // The backend refuses a reviewer's import anyway; this avoids showing a form that can only fail.
+  if (user?.role !== "admin") notFound();
   const { incidentId } = await params;
   const incident = await getIncident(incidentId);
   if (!incident) notFound();

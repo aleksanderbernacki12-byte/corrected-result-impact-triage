@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { logoutAction } from "@/app/login/actions";
+import { fetchCurrentUser } from "@/lib/auth-api";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,7 +20,9 @@ export const metadata: Metadata = {
   description: "Retrospective materiality triage for corrected laboratory results",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const user = await fetchCurrentUser();
+
   return (
     <html
       lang="en"
@@ -30,9 +34,26 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="font-semibold">
               Corrected Result Impact Triage
             </Link>
-            <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
-              Dashboard
-            </Link>
+            {user?.mfa_verified && (
+              <>
+                <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
+                  Dashboard
+                </Link>
+                {user.role === "admin" && (
+                  <Link href="/audit" className="text-muted-foreground hover:text-foreground">
+                    Audit log
+                  </Link>
+                )}
+                <span className="ml-auto text-muted-foreground">
+                  {user.email} · {user.role}
+                </span>
+                <form action={logoutAction}>
+                  <button type="submit" className="text-muted-foreground hover:text-foreground">
+                    Sign out
+                  </button>
+                </form>
+              </>
+            )}
           </nav>
           <div className="border-t bg-amber-50 dark:bg-amber-950/30">
             <p className="mx-auto w-full max-w-5xl px-6 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200">

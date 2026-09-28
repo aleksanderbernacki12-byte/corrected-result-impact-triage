@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getIncident, listCasesForIncident, listResultsForIncident } from "@/lib/api";
+import { fetchCurrentUser } from "@/lib/auth-api";
 import { describeCorrection } from "@/lib/correction";
 import { formatUtcTimestamp } from "@/lib/utils";
 import { runIncidentAnalysis } from "@/app/actions";
@@ -21,7 +22,11 @@ export default async function IncidentPage({ params }: PageProps<"/incidents/[in
   const incident = await getIncident(incidentId);
   if (!incident) notFound();
 
-  const [cases, results] = await Promise.all([listCasesForIncident(incidentId), listResultsForIncident(incidentId)]);
+  const [cases, results, user] = await Promise.all([
+    listCasesForIncident(incidentId),
+    listResultsForIncident(incidentId),
+    fetchCurrentUser(),
+  ]);
 
   const lastAnalyzedAt = results.reduce<string | null>((latest, r) => {
     return !latest || Date.parse(r.created_at) > Date.parse(latest) ? r.created_at : latest;
@@ -38,9 +43,11 @@ export default async function IncidentPage({ params }: PageProps<"/incidents/[in
           <p className="text-muted-foreground">{incident.id}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Link href={`/incidents/${incident.id}/import`} className={buttonVariants({ variant: "outline" })}>
-            Import cases
-          </Link>
+          {user?.role === "admin" && (
+            <Link href={`/incidents/${incident.id}/import`} className={buttonVariants({ variant: "outline" })}>
+              Import cases
+            </Link>
+          )}
           <form action={runIncidentAnalysis}>
             <input type="hidden" name="incidentId" value={incident.id} />
             <Button type="submit">Run analysis</Button>
