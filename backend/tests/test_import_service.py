@@ -1,8 +1,10 @@
 from datetime import datetime, timezone
 
+import pytest
+
 from app.domain.corrections import RelativeIntervalCorrection
 from app.domain.models import HistoricalCase, Incident
-from app.services.import_service import parse_cases_csv
+from app.services.import_service import CaseImportError, parse_cases_csv
 
 CSV_HEADER = "case_id,timestamp,analyte,original_value,unit,instrument_id,method_id,historical_rule_id,historical_output\n"
 
@@ -72,3 +74,46 @@ def test_parse_cases_csv_uses_an_explicit_patient_ref_column_when_present():
     cases = parse_cases_csv(csv_content, incident=_incident())
 
     assert cases[0].patient_ref == "SYN-A1"
+
+
+@pytest.mark.parametrize(
+    ("raw", "censoring", "value"),
+    [
+        ("<2.0", "<", 2.0),
+        ("<=2.0", "<=", 2.0),
+        ("≤2.0", "<=", 2.0),
+        (">100", ">", 100.0),
+        (">=100", ">=", 100.0),
+        ("≥100", ">=", 100.0),
+        ("< 2.0", "<", 2.0),
+    ],
+)
+def test_censored_values_are_imported_with_their_sign(raw, censoring, value):
+    cases = parse_cases_csv(_csv(f"P001,2026-01-10T10:10:00Z,K,{raw},mmol/L,ANALYZER-7,M1,RULE-K-V3,LOW"), incident=_incident())
+
+    assert (cases[0].censoring, cases[0].original_value) == (censoring, value)
+
+
+def test_a_censored_value_may_use_a_decimal_comma_in_a_semicolon_file():
+    data = (
+        "case_id;timestamp;analyte;original_value;unit;instrument_id;historical_output\n"
+        "P001;2026-01-10T10:10:00Z;K;<3,0;mmol/L;ANALYZER-7;LOW\n"
+    ).encode()
+
+    cases = parse_cases_csv(data, incident=_incident())
+
+    assert (cases[0].censoring, cases[0].original_value) == ("<", 3.0)
+
+
+def test_uncensored_values_have_no_censoring():
+    cases = parse_cases_csv(_csv("P001,2026-01-10T10:10:00Z,K,4.4,mmol/L,ANALYZER-7,M1,RULE-K-V3,ROUTINE"), incident=_incident())
+
+    assert cases[0].censoring is None
+
+
+@pytest.mark.parametrize("raw", ["<", "<abc", "<<2", "<=>2", ">nan", "<1e"])
+def test_a_sign_without_a_plain_number_is_rejected(raw):
+    with pytest.raises(CaseImportError) as error:
+        parse_cases_csv(_csv(f"P001,2026-01-10T10:10:00Z,K,{raw},mmol/L,ANALYZER-7,M1,RULE-K-V3,LOW"), incident=_incident())
+
+    assert f"original_value '{raw}' is not a plain decimal number" in error.value.errors[0]

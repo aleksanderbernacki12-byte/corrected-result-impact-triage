@@ -255,8 +255,10 @@ stored and the response (`422`, or `409` for case ids that already exist) is
   is; wall-clock times inside a daylight-saving transition are then rejected
   rather than guessed. Every case must fall inside the incident's affected
   period.
-- **Values:** plain decimal numbers only - no `NaN`/`inf`, and no censored
-  values such as `<2.0`, which can't be replayed as an exact value.
+- **Values:** plain decimal numbers only - no `NaN`/`inf`. A censored value
+  such as `<2.0` or `>100` is imported with its sign, but it can't be
+  replayed as an exact value, so its case is always `NON_REPLAYABLE` and
+  left for manual review.
 - **Analyte** must match the incident's (case-insensitive). Surrounding
   whitespace is stripped from every cell.
 - Case ids are unique within an incident: importing the same ids into the

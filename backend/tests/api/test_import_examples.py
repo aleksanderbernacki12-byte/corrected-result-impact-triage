@@ -34,7 +34,7 @@ def test_the_file_with_errors_is_rejected_on_exactly_the_documented_lines(client
     assert response.status_code == 422
     errors = response.json()["detail"]["errors"]
     assert [error.split(":")[0] for error in errors] == ["Line 7", "Line 8", "Line 10"]
-    assert "censored" in errors[0]
+    assert "original_value '3,0 H' is not a plain decimal number" in errors[0]
     assert "analyte 'Na'" in errors[1]
     assert "outside the incident's affected period" in errors[2]
 

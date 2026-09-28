@@ -201,7 +201,7 @@ result is "Nothing was imported — 3 problems":
 
 | Line | Problem |
 |---|---|
-| 7 | original_value '<3,0' is censored — a below-reporting-limit value can't be replayed as an exact number |
+| 7 | original_value '3,0 H' is not a plain decimal number — the analyzer's flag was exported into the value cell |
 | 8 | analyte 'Na' does not match the incident's analyte 'K' |
 | 10 | timestamp '2026-02-05 09:25' (08:25 UTC) is outside the incident's affected period |
 

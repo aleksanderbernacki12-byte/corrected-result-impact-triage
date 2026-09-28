@@ -16,12 +16,14 @@ REQUIRED_COLUMNS = [
     "historical_output",
 ]
 
-# Deliberately narrower than float(): no nan/inf, no thousands separators,
-# no censored "<2.0" - each of those would otherwise reach the engine as a
-# number that doesn't mean what the lab reported.
+# Deliberately narrower than float(): no nan/inf and no thousands separators -
+# each would otherwise reach the engine as a number that doesn't mean what the
+# lab reported.
 _PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
 _DECIMAL_COMMA_NUMBER = re.compile(r"[+-]?\d+,\d+")
-_CENSORED_PREFIXES = ("<", ">", "≤", "≥")
+# Longest sign first, so "<=2" isn't read as "<" followed by "=2".
+_CENSORING = re.compile(r"(<=|>=|<|>|≤|≥)\s*(.*)", re.DOTALL)
+_CENSORING_SIGNS = {"≤": "<=", "≥": ">="}
 
 
 class CaseImportError(ValueError):
@@ -42,17 +44,21 @@ def _decode(data: bytes) -> str:
         return data.decode("cp1252")
 
 
-def _parse_value(raw: str, decimal_comma_allowed: bool) -> float | str:
-    """Returns the value, or an error message."""
+def _parse_value(raw: str, decimal_comma_allowed: bool) -> tuple[str | None, float] | str:
+    """Returns (censoring sign, value), or an error message."""
     if raw == "":
         return "original_value is empty"
-    if raw.startswith(_CENSORED_PREFIXES):
-        return f"original_value '{raw}' is censored (below/above a reporting limit); it can't be replayed as an exact value"
-    if decimal_comma_allowed and _DECIMAL_COMMA_NUMBER.fullmatch(raw):
-        raw = raw.replace(",", ".")
-    if not _PLAIN_NUMBER.fullmatch(raw):
+    censoring = None
+    number = raw
+    censored = _CENSORING.fullmatch(raw)
+    if censored is not None:
+        censoring = _CENSORING_SIGNS.get(censored.group(1), censored.group(1))
+        number = censored.group(2)
+    if decimal_comma_allowed and _DECIMAL_COMMA_NUMBER.fullmatch(number):
+        number = number.replace(",", ".")
+    if not _PLAIN_NUMBER.fullmatch(number):
         return f"original_value '{raw}' is not a plain decimal number"
-    return float(raw)
+    return censoring, float(number)
 
 
 def _localize(naive: datetime, zone: ZoneInfo) -> datetime | None:
@@ -136,9 +142,9 @@ def parse_cases_csv(
         if fields["analyte"].casefold() != incident.analyte.casefold():
             row_errors.append(f"analyte '{fields['analyte']}' does not match the incident's analyte '{incident.analyte}'")
 
-        value = _parse_value(fields["original_value"], decimal_comma_allowed=delimiter == ";")
-        if isinstance(value, str):
-            row_errors.append(value)
+        parsed_value = _parse_value(fields["original_value"], decimal_comma_allowed=delimiter == ";")
+        if isinstance(parsed_value, str):
+            row_errors.append(parsed_value)
 
         timestamp = _parse_timestamp(fields["timestamp"], naive_timezone)
         if isinstance(timestamp, str):
@@ -155,7 +161,8 @@ def parse_cases_csv(
             errors.extend(f"Line {line}: {message}" for message in row_errors)
             continue
 
-        assert isinstance(value, float) and isinstance(timestamp, datetime)
+        assert isinstance(parsed_value, tuple) and isinstance(timestamp, datetime)
+        censoring, value = parsed_value
         cases.append(
             HistoricalCase(
                 id=case_id,
@@ -164,6 +171,7 @@ def parse_cases_csv(
                 timestamp=timestamp,
                 analyte=fields["analyte"],
                 original_value=value,
+                censoring=censoring,
                 unit=fields["unit"],
                 instrument_id=fields["instrument_id"],
                 method_id=fields.get("method_id") or None,

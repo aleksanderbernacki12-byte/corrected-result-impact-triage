@@ -147,14 +147,16 @@ def test_a_day_first_date_is_rejected_rather_than_guessed(client):
 # --- Values ---------------------------------------------------------------------
 
 
-def test_censored_values_are_rejected(client):
+def test_censored_values_are_imported_and_sent_to_manual_review(client):
     _setup(client)
 
     response = _import_rows(client, _row(case_id="LO", value="<2.0", output="LOW"), _row(case_id="HI", value=">10", output="CRITICAL"))
 
-    assert response.status_code == 422
-    assert len(_errors(response)) == 2
-    assert all("censored" in error for error in _errors(response))
+    assert response.status_code == 201
+    assert [(case["censoring"], case["original_value"]) for case in response.json()] == [("<", 2.0), (">", 10.0)]
+    results = client.post("/api/incidents/INC-K-001/analyze").json()
+    assert {result["status"] for result in results} == {"NON_REPLAYABLE"}
+    assert all("censored" in result["reason"] for result in results)
 
 
 def test_non_numeric_values_are_rejected(client):
