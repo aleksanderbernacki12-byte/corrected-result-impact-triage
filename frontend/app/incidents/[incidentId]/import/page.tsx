@@ -33,7 +33,7 @@ export default async function CaseImportPage({ params }: PageProps<"/incidents/[
         </p>
         <p>
           Every row must be the incident&apos;s analyte, fall inside its affected period, and carry a plain number (no
-          &lt;2.0 or NaN). If any row can&apos;t be imported as-is, nothing is imported and every problem is listed.
+          NaN). If any row can&apos;t be imported as-is, nothing is imported and every problem is listed.
         </p>
         <p>A censored value such as &lt;2.0 is imported, and its case is left for manual review.</p>
       </div>
