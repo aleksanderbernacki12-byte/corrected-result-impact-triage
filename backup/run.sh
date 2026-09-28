@@ -14,13 +14,12 @@ cycle() {
 
     python -m app.cli snapshot --to "$file"
     status=$?
-    if [ "$status" -eq 2 ]; then
-        # A copy with a broken chain must not look like a restorable backup.
+    if [ "$status" -ne 0 ]; then
+        # A copy that failed its check must not look like a restorable backup.
         rm -f "$file"
-        echo "BACKUP REFUSED: audit chain broken (see above); nothing uploaded"
+        [ "$status" -eq 2 ] && echo "BACKUP REFUSED: audit chain broken (see above); nothing uploaded"
         return 1
     fi
-    [ "$status" -eq 0 ] || return 1
 
     run_restic cat config >/dev/null 2>&1 || run_restic init || return 1
     # A fixed name inside the repository, so retention sees one series.
