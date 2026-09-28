@@ -41,8 +41,13 @@ cat > .env <<EOF
 TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
 SITE_ADDRESS=localhost
 TLS_MODE=internal
+RESTIC_REPOSITORY=/backups/restic-local
+RESTIC_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
 EOF
 ```
+
+On your own machine, the hourly backups go to a restic repository inside the local
+backup volume; on a server they go off-site (see [Backups](#backups)).
 
 ```bash
 docker compose up --build -d   # https://localhost (the only public port); the backend listens on 127.0.0.1:8000 only
@@ -97,6 +102,35 @@ container restarts.
 **Inside a lab's network** (not reachable from the internet), use the lab's certificate instead: put the certificate chain in `proxy/certs/cert.pem` and its key in `proxy/certs/key.pem`, and set `TLS_MODE=files` and `SITE_ADDRESS` to the host name the certificate is issued for.
 
 Only Caddy is reachable from outside. It ignores `X-Forwarded-For` sent by clients and sets it to the connecting address, so the IP in the audit log is the client's real one. That holds as long as nothing else sits in front of Caddy. A CDN or load balancer in front would need `trusted_proxies` configured.
+
+### Backups
+
+The `backup` service runs every hour. It copies the database in one step under a read lock, so the copy is one point in time, checks the copy's audit chain, and only then uploads it with restic: encrypted on the server, to storage in the EU. A copy whose audit chain is broken is never uploaded. Retention: 24 hourly, 7 daily, 4 weekly, 6 monthly. The newest 24 copies also stay on the server in the `local_backups` volume, and `restic check` verifies the repository once a day.
+
+**Set up (once):**
+
+1. Order a Hetzner Storage Box (or any SFTP storage in the EU) and enable SSH access.
+2. `ssh-keygen -t ed25519 -N '' -f backup/ssh/id_ed25519`, then add `backup/ssh/id_ed25519.pub` to the Storage Box's authorized keys.
+3. `ssh-keyscan -p 23 uNNNN.your-storagebox.de > backup/ssh/known_hosts`. Compare the fingerprint with the one in Hetzner's console.
+4. In `.env`:
+
+       RESTIC_REPOSITORY=sftp://uNNNN@uNNNN.your-storagebox.de:23/triage
+       RESTIC_PASSWORD=<a long random password>
+       BACKUP_PING_URL=<optional: a healthchecks.io ping URL, which emails you when backups stop>
+
+5. `docker compose up -d --build`. The first cycle creates the repository.
+
+**Keep two secrets off the server**, for example in a password manager: `RESTIC_PASSWORD` (without it, the backups cannot be read) and `TOTP_ENCRYPTION_KEY` (without it, nobody can sign in with their existing two-factor setup after a restore, and every user needs `reset-mfa`).
+
+**Check:** `docker compose ps` shows `backup` as `healthy` when the last successful cycle is under two hours old. `docker compose logs backup` shows each cycle.
+
+**Restore:**
+
+    docker compose stop backend backup
+    docker compose run --rm backup /backup/restore.sh latest     # or a snapshot id, or /backups/triage-<time>.db
+    docker compose up -d
+
+The restore checks the copy's audit chain before anything changes, and keeps the replaced database as `….before-restore-<time>`. List the snapshots with `docker compose run --rm backup sh -c '. /backup/restic-env.sh && run_restic snapshots'`.
 
 ### Without Docker (local development)
 

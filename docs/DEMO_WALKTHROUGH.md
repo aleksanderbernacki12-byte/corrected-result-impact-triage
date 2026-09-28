@@ -15,6 +15,8 @@ cat > .env <<EOF
 TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
 SITE_ADDRESS=localhost
 TLS_MODE=internal
+RESTIC_REPOSITORY=/backups/restic-local
+RESTIC_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
 EOF
 docker compose up --build -d
 docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin

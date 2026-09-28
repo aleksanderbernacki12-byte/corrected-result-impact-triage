@@ -102,6 +102,7 @@ Screenshots are in `~/.playwright-mcp/` on the machine that ran the gate, not in
 - **Page-level refusals are not audited.** A reviewer who opens `/audit` or an import page gets a 404 from the frontend before any backend call, so there is no `access.denied` entry. No data is read. A direct backend call is refused and audited.
 - ~~**Results CSV export.** The existing results export (`/results/export`) does not defuse spreadsheet formulas, unlike the new audit export. This gap predates this gate and is a follow-up.~~ Fixed afterwards: both exports use `app/csv_safety.spreadsheet_safe`, which prefixes text only, so a negative value such as `-2.1` stays a number.
 - **Old databases.** Databases from before per-incident case ids (`0bf2451`) are still not migrated. The README's instruction to delete and re-seed them stands; `migrate` would stamp them as the current baseline.
+- **Backups (added afterwards).** The database is copied hourly under a read lock that covers the whole copy, the copy's audit chain is checked, and it is uploaded encrypted with restic to EU storage. A restore was tested end to end in a dry run: all 1,000 cases back, chain intact, and sign-in with the existing two-factor setup working. A tampered log is refused and not uploaded. The backup holds the same data as the server, so whoever holds `RESTIC_PASSWORD` can read everything.
 
 ## 7. Verdict
 
