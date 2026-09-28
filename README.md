@@ -87,7 +87,7 @@ container restarts.
 
 ### Deploying the pilot on a VPS
 
-For the full sequence (ordering, hardening the server, backups, a restore test and lab accounts), follow [`docs/PILOT_DEPLOYMENT_CHECKLIST.md`](./docs/PILOT_DEPLOYMENT_CHECKLIST.md). In short:
+The pilot itself is meant to run on the lab's own server, so its data never leaves the lab: [`docs/PILOT_DEPLOYMENT_CHECKLIST.md`](./docs/PILOT_DEPLOYMENT_CHECKLIST.md) covers that installation, the demo on your own computer, and an optional demo server of your own. For a server reachable from the internet, in short:
 
 1. Point a DNS A (and AAAA) record for your domain, e.g. `pilot.example.se`, at the server.
 2. Open ports 80 and 443 (443 over UDP too, for HTTP/3). Port 80 must stay open: Let's Encrypt checks it, and Caddy uses it to redirect to HTTPS.
@@ -287,7 +287,7 @@ docs/
   GATE_30_REPORT.md       # adversarial validation: false-IMMATERIAL paths found + fixed
   GATE_31_REPORT.md       # pagination, scale re-test, canonical demo, evidence/safety hardening
   DEMO_WALKTHROUGH.md     # guided tour of the canonical demo, no developer assistance needed
-  PILOT_DEPLOYMENT_CHECKLIST.md  # from ordering a server to a running pilot with a tested restore
+  PILOT_DEPLOYMENT_CHECKLIST.md  # demo on your own computer, installation at the lab, optional demo server
 
 scripts/
   seed_demo_incident.py   # posts a sample_data/ dataset dir to a running backend and triggers analysis

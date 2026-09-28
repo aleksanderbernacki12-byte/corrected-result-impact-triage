@@ -1,119 +1,153 @@
 # Pilot Deployment Checklist
 
-From nothing to a running pilot server with backups and a tested restore. Work through it in order; each step says how to check it before moving on. The README has the reference details ([Deploying the pilot on a VPS](../README.md#deploying-the-pilot-on-a-vps), [Backups](../README.md#backups), [Users and audit](../README.md#users-and-audit)).
+Three ways to run the app, in the order they are needed:
 
-Plan for about half a day. Steps 1–2 involve orders and agreements that can take longer.
+1. **[Demo on your own computer](#1-demo-on-your-own-computer)**: to show the tool to a lab. No server, no orders.
+2. **[Pilot installed at the lab](#2-pilot-installed-at-the-lab)**: the main track. The lab runs the app on its own server, and its data never leaves the lab. This section can be handed to the lab's IT as it stands.
+3. **[Optional: your own demo server](#3-optional-your-own-demo-server)**: only if you want a demo reachable online. Demo data only, never lab data.
 
-## 0. Before any real data
+The README has the reference details ([Docker Compose](../README.md#docker-compose), [Backups](../README.md#backups), [Users and audit](../README.md#users-and-audit)).
 
-- [ ] **Agreement with the lab.** The mutual NDA template is ready. The lab also decides whether a data processing agreement (personuppgiftsbiträdesavtal) is needed, since the server would hold its results. Ask the lab's data protection officer before the first import. This checklist is not legal advice.
-- [ ] **Pseudonymised data only.** Agree with the lab that `patient_ref` holds the lab's own pseudonym, never a personal identity number or name. Leave the column out and each case falls back to its `case_id`.
-- [ ] **Hosting agreement.** Accept Hetzner's data processing agreement (DPA) in the Hetzner console once the account exists.
+---
 
-## 1. Order
+## 1. Demo on your own computer
 
-- [ ] **Server:** Hetzner Cloud, location Falkenstein, Nuremberg or Helsinki (EU), a shared-vCPU type with 2 vCPU and at least 4 GB RAM (building the frontend needs the memory), image Ubuntu 24.04. Add your SSH public key when creating it, so the server never has a root password.
-- [ ] **Backup storage:** Hetzner Storage Box, the smallest size is plenty, in the same account. Enable SSH access in its settings.
-- [ ] **Domain:** a subdomain of a domain you control, e.g. `pilot.example.se`. Create an A record (and an AAAA record for IPv6) pointing at the server's address.
+Show the demo only after the NDA is signed; before that, talk about the problem, not the method.
 
-Check: `dig +short pilot.example.se` returns the server's address.
+- [ ] Follow README → *Running the full stack* → *Docker Compose*: write `.env` with `SITE_ADDRESS=localhost` and `TLS_MODE=internal`, run `docker compose up --build -d`, create an admin and sign in once.
+- [ ] Seed the canonical demo: `python3 scripts/seed_demo_incident.py http://127.0.0.1:8000 potassium_calibration_demo`, with the token as in the README.
+- [ ] Rehearse [`docs/DEMO_WALKTHROUGH.md`](./DEMO_WALKTHROUGH.md) once, start to finish.
+- [ ] For the meeting: share only the browser window (Teams, Zoom or similar), not the whole screen, and close unrelated tabs.
+- [ ] Afterwards, to start fresh: `docker compose down -v`.
 
-## 2. Harden the server
+---
 
-Sign in with `ssh root@<address>`.
+## 2. Pilot installed at the lab
 
-- [ ] Create your own user and give it sudo and your SSH key:
+*For the lab's IT and the pilot lead.* The app runs on a server inside the lab's network. The developer does not need access to the server or the data. If the lab wants help, a screen-sharing session is enough.
 
-      adduser pilot && usermod -aG sudo pilot
-      rsync --archive --chown=pilot:pilot ~/.ssh /home/pilot
+### 2.0 Before installing
 
-- [ ] In `/etc/ssh/sshd_config`: `PermitRootLogin no` and `PasswordAuthentication no`, then `systemctl restart ssh`. **Before closing the root session**, check in a new terminal that `ssh pilot@<address>` works.
-- [ ] **Firewall:** use a Hetzner Cloud Firewall, not `ufw`, because Docker's published ports bypass `ufw`. Allow inbound TCP 22 (ideally only from your own IP), TCP 80, TCP 443 and UDP 443. Nothing else.
-- [ ] **Automatic security updates:** `sudo apt install unattended-upgrades`. In `/etc/apt/apt.conf.d/50unattended-upgrades`, set `Unattended-Upgrade::Automatic-Reboot "true";` and `Unattended-Upgrade::Automatic-Reboot-Time "04:00";`. Every service restarts on its own after a reboot.
-- [ ] **Clock:** `timedatectl` shows `System clock synchronized: yes`. Two-factor codes depend on it.
+- [ ] **The NDA is signed** by both parties.
+- [ ] **The lab has approved the installation internally**, typically IT security and, where relevant, the data protection officer. The lab owns the data and the server; nothing is sent to the developer.
+- [ ] **Pseudonymised data only:** `patient_ref` holds the lab's own pseudonym, never a personal identity number or name. Leave the column out and each case falls back to its `case_id`.
 
-Check: `ssh root@<address>` is refused, and from your laptop `nc -zv <address> 8000` fails.
+### 2.1 What the server needs
 
-## 3. Docker and the code
+- [ ] A Linux server or VM (x86-64) with **Docker Engine and the Compose plugin v2**. Size: 2 vCPU, 4 GB RAM (building the frontend needs the memory) and 20 GB disk.
+- [ ] A **host name** in the lab's DNS, e.g. `triage.lab.example`, and a **certificate** for it from the lab's own CA: the chain as `cert.pem` and the key as `key.pem`.
+- [ ] **Network:** inbound TCP 443 (and 80, which only redirects to HTTPS) from the users' workstations. No inbound access from the internet is needed.
+- [ ] **Internet access** is needed only while building the images (base images, Python and npm packages, fonts). If the server has none, build on a machine that does and move the images over. Build in the same unpacked `triage/` directory as on the server (2.2), because Docker names the images after the directory. The build machine needs a `.env` too, but any values will do: nothing from it is built into the images.
 
-- [ ] Install Docker Engine and the Compose plugin from Docker's own apt repository (docs.docker.com → Install Docker Engine on Ubuntu), then `sudo usermod -aG docker pilot` and sign in again.
-- [ ] The repository is private: on the server, `ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ''`, then add `~/.ssh/github_deploy.pub` as a **read-only deploy key** in the GitHub repository's settings. Clone with it:
+      docker compose build && docker pull caddy:2
+      docker save -o triage-images.tar $(docker compose config --images)
+      # on the server:
+      docker load -i triage-images.tar && docker compose up -d --no-build
 
-      GIT_SSH_COMMAND='ssh -i ~/.ssh/github_deploy' git clone git@github.com:<owner>/corrected-result-impact-triage.git
-      cd corrected-result-impact-triage
+  At runtime the app makes no outbound connections, except to backup storage if you choose an off-server repository (2.3).
+- [ ] **Clock synchronised** (NTP). Two-factor codes depend on it.
 
-- [ ] Deploy a tagged version, so you always know what runs: tag it on your own machine (`git tag pilot-1 && git push origin pilot-1`), then `git checkout pilot-1` on the server.
+### 2.2 The code
 
-Check: `docker compose version` prints v2.
+- [ ] The developer delivers a tagged version as an archive, e.g. `triage-pilot-1.tar.gz`, made with `git archive --format=tar.gz --prefix=triage/ pilot-1`. Unpack it on the server; every command below runs in that directory.
+- [ ] Put the certificate in `proxy/certs/cert.pem` and `proxy/certs/key.pem`.
 
-## 4. Backups (before the first start)
+### 2.3 Backups
 
-Follow README → Backups → *Set up (once)* steps 1–4: SSH key in `backup/ssh/`, `known_hosts` with the Storage Box's fingerprint compared against the Hetzner console, and the `RESTIC_*` values in `.env`.
+The `backup` service makes a consistent copy of the database every hour, checks its audit chain, and stores it with restic, encrypted. Choose where the repository lives:
 
-- [ ] Create a free healthchecks.io check (period 1 hour, grace 1 hour) and use its ping URL as `BACKUP_PING_URL`. It emails you when backups stop.
+- **Option A: the lab's own SFTP storage.** `RESTIC_REPOSITORY=sftp://user@host:port/triage`, plus an SSH key and `known_hosts` in `backup/ssh/` (README → Backups, steps 2–3).
+- **Option B: on the server, covered by the lab's normal server backup.** `RESTIC_REPOSITORY=/backups/restic-local`. The lab's backup must then include the Docker volume `local_backups`. Back up that volume, not the live database file: a copy of the live SQLite file taken mid-write may be unusable, while the files in `local_backups` are always consistent.
 
-## 5. Configure
+Either way, `docker compose ps` shows `backup` as `healthy` when the last successful copy is under two hours old.
 
-- [ ] Write `.env` (generate the two keys on the server; the commands are in the README):
+### 2.4 Configure
+
+- [ ] Write `.env` next to `docker-compose.yml` (the commands that generate the keys are in the README):
 
       TOTP_ENCRYPTION_KEY=<generated>
-      SITE_ADDRESS=pilot.example.se
-      TLS_MODE=acme
-      ACME_EMAIL=you@example.se
-      RESTIC_REPOSITORY=sftp://uNNNN@uNNNN.your-storagebox.de:23/triage
+      SITE_ADDRESS=triage.lab.example
+      TLS_MODE=files
+      RESTIC_REPOSITORY=<per 2.3>
       RESTIC_PASSWORD=<generated>
-      BACKUP_PING_URL=https://hc-ping.com/<uuid>
 
 - [ ] `chmod 600 .env`.
-- [ ] **Store `TOTP_ENCRYPTION_KEY` and `RESTIC_PASSWORD` in your password manager now.** If the server is lost, these two values plus the repository are all you need to restore. Without them the backups can't be read and nobody can sign in with their two-factor setup.
+- [ ] **Store `TOTP_ENCRYPTION_KEY` and `RESTIC_PASSWORD` in the lab's password vault.** Without the first, nobody can sign in with their existing two-factor setup after a restore. Without the second, the backups can't be read.
 
-## 6. Start
+### 2.5 Start and check
 
-- [ ] `docker compose up -d --build`, then `docker compose logs -f proxy` until Caddy reports the certificate as obtained (usually under a minute).
+- [ ] `docker compose up -d --build`.
+- [ ] `https://triage.lab.example` shows the sign-in page, and the browser trusts the certificate. `http://` redirects to `https://`.
+- [ ] `curl -sI https://triage.lab.example/login` shows `strict-transport-security` and `content-security-policy`.
+- [ ] `docker compose ps` lists four services. `backup` becomes `healthy` within about 10 minutes.
+- [ ] Every service restarts on its own after a reboot. If a maintenance window allows it, reboot once and check again.
 
-Check:
-- [ ] `https://pilot.example.se` shows the sign-in page with a valid certificate. `http://` redirects to `https://`.
-- [ ] `curl -sI https://pilot.example.se/login` shows `strict-transport-security` and `content-security-policy`.
-- [ ] Optional: ssllabs.com/ssltest gives grade A or better.
-- [ ] `docker compose ps` lists four services. `backup` shows `healthy` within about 10 minutes.
+### 2.6 First admin
 
-## 7. First admin
+- [ ] `docker compose exec backend python -m app.cli create-user --email <pilot lead> --role admin`.
+- [ ] The pilot lead signs in with the printed one-time password, sets up two-factor authentication and chooses a password.
+- [ ] The audit log page shows that sign-in.
 
-- [ ] `docker compose exec backend python -m app.cli create-user --email <you> --role admin`.
-- [ ] Sign in with the printed one-time password, set up two-factor authentication and choose a password.
+### 2.7 Prove the restore works (before real data)
 
-Check: the audit log page shows your sign-in with your real IP address.
+Do this while the database holds nothing but the admin account.
 
-Don't seed the demo incident on the pilot server; run the demo on your own machine.
+- [ ] Wait until `backup` is `healthy`, so at least one copy exists.
+- [ ] `docker compose stop backend backup`
+- [ ] `docker compose run --rm backup /backup/restore.sh latest`
+- [ ] `docker compose up -d`, then sign in with the existing password and two-factor code.
 
-## 8. Prove the restore works (before real data)
+The restore checks the copy's audit chain before changing anything, and keeps the replaced database as `….before-restore-<time>`.
 
-Do this now, while the server holds nothing but your admin account. That way the test copy on your laptop holds no lab data.
+### 2.8 Users
 
-- [ ] On your own machine, in a fresh clone: copy `backup/ssh/` from the server, and write a `.env` with the **same** `TOTP_ENCRYPTION_KEY`, `RESTIC_REPOSITORY` and `RESTIC_PASSWORD` (taken from the password manager, not from the server), plus `SITE_ADDRESS=localhost` and `TLS_MODE=internal`.
-- [ ] `docker compose run --rm backup /backup/restore.sh latest`, then `docker compose up -d --build`.
-- [ ] Sign in at https://localhost with your pilot password and your existing two-factor code.
-- [ ] Remove the test copy: `docker compose down -v` and delete `backup/ssh/` and `.env` from the laptop clone.
-
-This proves that the password manager plus the Storage Box are enough to rebuild the pilot.
-
-## 9. Monitoring
-
-- [ ] healthchecks.io has received its first ping (step 4).
-- [ ] Add an uptime check for `https://pilot.example.se/login`, e.g. a second healthchecks.io check or UptimeRobot, so you hear about downtime before the lab does.
-
-## 10. Users for the lab
-
-- [ ] For each person: `docker compose exec backend python -m app.cli create-user --email <their address> --role reviewer`. Give admin only to people who need the audit log.
-- [ ] Send the address of the site and the one-time password through **different channels**, e.g. the link by email and the password by phone or SMS.
+- [ ] For each reviewer: `docker compose exec backend python -m app.cli create-user --email <address> --role reviewer`. Give admin only to people who need the audit log.
+- [ ] Hand over the one-time password through a different channel from the link, e.g. in person or by phone.
 - [ ] When someone leaves the pilot: `docker compose exec backend python -m app.cli disable-user --email <address>`.
 
-## Running it
+### 2.9 The first incident
 
-- **Update:** first check that the last backup is recent (`docker compose ps` shows `backup` healthy). Then on your machine `git tag pilot-N && git push origin pilot-N`, and on the server `git fetch --tags && git checkout pilot-N && docker compose up -d --build`. Migrations run when the backend starts.
-- **Weekly:** `docker compose ps` all up, backups healthy, and a look at the audit log.
-- **Disk:** logs are capped at 50 MB per service. `df -h` now and then; the database and 24 local backups are the rest.
-- **End of the pilot:** export what the agreement says to hand over, then delete everything as agreed:
+- [ ] Create the incident and its historical rules as agreed in the pilot plan.
+- [ ] Import the cases on the incident's *Import cases* page. The column format is described on that page. If any row has a problem, nothing is imported and every problem is listed, so the file can be fixed in one pass.
+
+### 2.10 Running it
+
+- **Update:** the developer delivers a new archive (`pilot-N`). Check that `backup` is `healthy`, unpack the archive over the existing directory (keep `.env`, `proxy/certs/` and `backup/ssh/`), then run `docker compose up -d --build`. Database migrations run when the backend starts.
+- **Weekly:** `docker compose ps` shows everything up and `backup` healthy; take a look at the audit log.
+- **Disk:** logs are capped at 50 MB per service. The rest is the database and the 24 newest local copies.
+- **End of the pilot:** export what the pilot plan says to keep (results CSV, audit log CSV), then remove everything:
   - the stack with `docker compose down -v`;
-  - the restic repository on the Storage Box;
-  - the server itself.
+  - the restic repository;
+  - the directory.
+
+---
+
+## 3. Optional: your own demo server
+
+Only if a demo must be reachable online, for example for a lab to try on its own after the NDA. **Demo data only; no lab data on this server.** It costs a few euros a month.
+
+1. **Order** (Hetzner):
+   - a Cloud server in the EU (Falkenstein, Nuremberg or Helsinki), Ubuntu 24.04, 2 vCPU and at least 4 GB RAM, with your SSH public key added when creating it;
+   - a Storage Box, the smallest size, with SSH access enabled;
+   - a subdomain with an A record pointing at the server.
+
+   Accept Hetzner's data processing agreement in the console.
+2. **Harden the server:**
+   - Create a sudo user with your key: `adduser pilot && usermod -aG sudo pilot`, then `rsync --archive --chown=pilot:pilot ~/.ssh /home/pilot`.
+   - Set `PermitRootLogin no` and `PasswordAuthentication no`. Check that the new user can sign in before closing the root session.
+   - Use a Hetzner Cloud Firewall allowing TCP 22 (ideally only from your IP), TCP 80, TCP 443 and UDP 443. Don't use `ufw`: Docker's published ports bypass it.
+   - Install `unattended-upgrades` with automatic reboot at 04:00. The services restart on their own after the reboot.
+3. **Docker and code:**
+   - Install Docker Engine from Docker's apt repository.
+   - Add a read-only GitHub deploy key and clone with it.
+   - `git checkout` a tag.
+4. **Backups:** follow README → Backups, steps 1–4, against the Storage Box. Use a healthchecks.io ping URL as `BACKUP_PING_URL`.
+5. **`.env`:**
+   - `SITE_ADDRESS=<subdomain>`, `TLS_MODE=acme` and `ACME_EMAIL=<you>`;
+   - `TOTP_ENCRYPTION_KEY`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD` and `BACKUP_PING_URL`;
+   - then `chmod 600 .env`.
+
+   Keep the two secrets in your password manager.
+6. **Start:** `docker compose up -d --build`. Caddy obtains the certificate on the first request. Check HTTPS, the headers, and `docker compose ps`.
+7. **Admin and demo data:** create an admin and seed `potassium_calibration_demo`, as on your own computer.
+8. **Uptime check:** add one for `/login`, so you notice if the demo is down.
