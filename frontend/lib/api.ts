@@ -2,6 +2,7 @@ import "server-only";
 
 import type {
   AnalysisResult,
+  AuditPage,
   CaseImportResult,
   CaseListPage,
   EvidencePackage,
@@ -11,13 +12,15 @@ import type {
   MaterialityStatus,
 } from "@/lib/types";
 import type { ImportTimezone } from "@/lib/importTimezones";
+import { redirect } from "next/navigation";
+import { backendAuthHeaders } from "@/lib/session";
 
 // Server-only: every call here runs on the Next.js server (Server
 // Components / Server Actions), never in the browser, so the backend URL is
 // never exposed to the client and no CORS setup is needed on the FastAPI
 // side (PROJECT_CONTEXT.md section 8's App Router + Server Components
 // default, per the user's own CLAUDE.md).
-const API_BASE_URL = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
+export const API_BASE_URL = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
 
 export class ApiError extends Error {
   constructor(
@@ -32,9 +35,10 @@ export class ApiError extends Error {
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", ...(await backendAuthHeaders()), ...init?.headers },
     cache: "no-store",
   });
+  await redirectIfSignedOut(response);
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -42,6 +46,16 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return (await response.json()) as T;
+}
+
+// 401: the session is gone, or still needs its second factor. 403 with this
+// detail: the user is still on a one-time password. Everything else is an
+// ordinary error for the caller.
+export async function redirectIfSignedOut(response: Response): Promise<void> {
+  if (response.status !== 401 && response.status !== 403) return;
+  const payload = (await response.clone().json().catch(() => null)) as { detail?: unknown } | null;
+  if (response.status === 401) redirect(payload?.detail === "mfa_required" ? "/login/mfa" : "/login");
+  if (payload?.detail === "password_change_required") redirect("/login/password");
 }
 
 async function apiFetchOrNull<T>(path: string, init?: RequestInit): Promise<T | null> {
@@ -127,12 +141,14 @@ export async function importCasesCsv(
   try {
     response = await fetch(`${API_BASE_URL}/api/incidents/${encodeURIComponent(incidentId)}/cases/import${query}`, {
       method: "POST",
+      headers: await backendAuthHeaders(),
       body,
       cache: "no-store",
     });
   } catch {
     return { kind: "failed", message: "Could not reach the analysis service. Try again in a moment." };
   }
+  await redirectIfSignedOut(response);
 
   if (response.status === 201) {
     const cases = (await response.json()) as HistoricalCase[];
@@ -149,4 +165,23 @@ export async function importCasesCsv(
     }
   }
   return { kind: "failed", message: `Import failed (HTTP ${response.status}).` };
+}
+
+export interface AuditQuery {
+  action?: string;
+  actorEmail?: string;
+  page: number;
+}
+
+export function auditFilterParams(query: Omit<AuditQuery, "page">): URLSearchParams {
+  const params = new URLSearchParams();
+  if (query.action) params.set("action", query.action);
+  if (query.actorEmail) params.set("actor_email", query.actorEmail);
+  return params;
+}
+
+export function listAuditEntries(query: AuditQuery): Promise<AuditPage> {
+  const params = auditFilterParams(query);
+  params.set("page", String(query.page));
+  return apiFetch<AuditPage>(`/api/audit?${params}`);
 }

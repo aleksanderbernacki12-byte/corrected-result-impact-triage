@@ -139,3 +139,46 @@ export type CaseImportResult =
   | { kind: "imported"; count: number }
   | { kind: "rejected"; errors: string[] }
   | { kind: "failed"; message: string };
+
+export type Role = "reviewer" | "admin";
+
+export interface CurrentUser {
+  email: string;
+  role: Role;
+  mfa_verified: boolean;
+  must_change_password: boolean;
+  totp_enabled: boolean;
+}
+
+export interface LoginResponse {
+  token: string;
+  next_step: "mfa" | "enroll";
+}
+
+export interface Enrollment {
+  provisioning_uri: string;
+  secret: string;
+}
+
+export interface AuditEntry {
+  seq: number;
+  occurred_at: string;
+  actor_user_id: number | null;
+  actor_email: string;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  outcome: "success" | "denied" | "error";
+  ip: string | null;
+  details: Record<string, unknown>;
+  prev_hash: string;
+  hash: string;
+}
+
+export interface AuditPage {
+  items: AuditEntry[];
+  page: number;
+  page_size: number;
+  total_count: number;
+  total_pages: number;
+}
