@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { EvidencePanel } from "@/components/EvidencePanel";
 import { SafetyNotice } from "@/components/SafetyNotice";
 import { describeRule } from "@/lib/rule";
-import { roundForDisplay } from "@/lib/correction";
+import { formatCaseValue, roundForDisplay } from "@/lib/correction";
 import { formatUtcTimestamp } from "@/lib/utils";
 import type { AnalysisResult, EvidencePackage, HistoricalCase, RuleDefinition } from "@/lib/types";
 
@@ -54,7 +54,7 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Original value" value={caseRecord.original_value} />
+            <Field label="Original value" value={formatCaseValue(caseRecord)} />
             <Field label="Unit" value={caseRecord.unit} />
             <Field
               label="Correction domain"

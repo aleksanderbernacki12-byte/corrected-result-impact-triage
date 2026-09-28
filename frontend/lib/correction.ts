@@ -1,4 +1,4 @@
-import type { Correction } from "@/lib/types";
+import type { Correction, HistoricalCase } from "@/lib/types";
 
 // Guards against floating-point artifacts like 5.2 - 0.5 -> 4.699999999999999
 // when a subtraction-based correction (relative_interval) is rendered.
@@ -22,6 +22,11 @@ export function resolveCorrectionDomain(correction: Correction, originalValue: n
     case "categorical":
       return null;
   }
+}
+
+// Mirrors HistoricalCase.reported_value: "<2" when the lab only reported a limit.
+export function formatCaseValue(historicalCase: Pick<HistoricalCase, "original_value" | "censoring">): string {
+  return `${historicalCase.censoring ?? ""}${historicalCase.original_value}`;
 }
 
 export function describeCorrection(correction: Correction): string {

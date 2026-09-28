@@ -64,6 +64,7 @@ export interface HistoricalCase {
 
   analyte: string;
   original_value: number;
+  censoring: "<" | "<=" | ">" | ">=" | null;
   unit: string;
 
   instrument_id: string;
@@ -120,7 +121,7 @@ export type CaseListPageSize = (typeof CASE_LIST_PAGE_SIZES)[number];
 export interface EvidencePackage {
   case_id: string;
   incident_id: string;
-  original: Record<string, number>;
+  original: Record<string, number | string>;
   correction_domain: Record<string, unknown> | null;
   historical_rule: Record<string, unknown> | null;
   historical_output: string;

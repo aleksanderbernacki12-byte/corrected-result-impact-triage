@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StatusBadge } from "@/components/StatusBadge";
-import { resolveCorrectionDomain, roundForDisplay } from "@/lib/correction";
+import { formatCaseValue, resolveCorrectionDomain, roundForDisplay } from "@/lib/correction";
 import type { CaseListPageItem, Incident, MaterialityStatus } from "@/lib/types";
 
 interface CaseTableProps {
@@ -58,7 +58,8 @@ export function CaseTable({ incident, items }: CaseTableProps) {
       </TableHeader>
       <TableBody>
         {items.map(({ case: c, result }) => {
-          const domain = resolveCorrectionDomain(incident.correction, c.original_value);
+          // A relative correction applied to a reporting limit would look like a real range.
+          const domain = c.censoring ? null : resolveCorrectionDomain(incident.correction, c.original_value);
           return (
             <TableRow key={c.id}>
               <TableCell className="font-medium">
@@ -67,7 +68,7 @@ export function CaseTable({ incident, items }: CaseTableProps) {
                 </Link>
               </TableCell>
               <TableCell className="tabular-nums">
-                {c.original_value} {c.unit}
+                {formatCaseValue(c)} {c.unit}
               </TableCell>
               <TableCell className="tabular-nums text-muted-foreground">
                 {domain ? `[${roundForDisplay(domain[0])}, ${roundForDisplay(domain[1])}]` : "—"}
