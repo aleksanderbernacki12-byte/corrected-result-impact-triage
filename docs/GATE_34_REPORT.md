@@ -103,6 +103,7 @@ Screenshots are in `~/.playwright-mcp/` on the machine that ran the gate, not in
 - ~~**Results CSV export.** The existing results export (`/results/export`) does not defuse spreadsheet formulas, unlike the new audit export. This gap predates this gate and is a follow-up.~~ Fixed afterwards: both exports use `app/csv_safety.spreadsheet_safe`, which prefixes text only, so a negative value such as `-2.1` stays a number.
 - **Old databases.** Databases from before per-incident case ids (`0bf2451`) are still not migrated. The README's instruction to delete and re-seed them stands; `migrate` would stamp them as the current baseline.
 - **Backups (added afterwards).** The database is copied hourly under a read lock that covers the whole copy, the copy's audit chain is checked, and it is uploaded encrypted with restic to EU storage. A restore was tested end to end in a dry run: all 1,000 cases back, chain intact, and sign-in with the existing two-factor setup working. A tampered log is refused and not uploaded. The backup holds the same data as the server, so whoever holds `RESTIC_PASSWORD` can read everything.
+- **Censored values (added afterwards).** A value reported as a limit, such as `<2.0` or `>100`, is imported with its sign instead of stopping the file, and its case is always `NON_REPLAYABLE` with a reason asking for manual review. The engine never sees the limit as an exact value. Checked in a dry run: the case table, case detail, evidence package and results CSV all show `<3.0` with no correction range.
 
 ## 7. Verdict
 
