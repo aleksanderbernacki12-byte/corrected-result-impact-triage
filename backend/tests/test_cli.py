@@ -1,12 +1,17 @@
+import threading
+import time
+
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.orm import sessionmaker
 
 from app import cli
+from app.audit import service as audit_service
 from app.auth import service as auth_service
 from app.auth.passwords import verify_password
 from app.db.models import AuditLogORM
 from app.db.session import Base, make_engine
+from app.db.snapshot import create_snapshot
 
 EMAIL = "ann@lab.example"
 
@@ -133,3 +138,70 @@ def test_verify_audit_fails_on_a_changed_entry(cli_db, capsys):
 
     assert cli.main(["verify-audit"]) == 2
     assert "seq 1" in capsys.readouterr().out
+
+
+def test_snapshot_copies_every_row_and_reports_an_intact_chain(cli_db, tmp_path, capsys):
+    cli.main(["create-user", "--email", EMAIL, "--role", "admin"])
+    cli.main(["create-user", "--email", "rev@lab.example", "--role", "reviewer"])
+    capsys.readouterr()
+    target = tmp_path / "copy.db"
+
+    assert cli.main(["snapshot", "--to", str(target)]) == 0
+
+    assert "intact: 2 entries" in capsys.readouterr().out
+    copy = sessionmaker(bind=make_engine(f"sqlite:///{target}"))()
+    assert [row.action for row in copy.scalars(select(AuditLogORM).order_by(AuditLogORM.seq))] == [
+        "user.create",
+        "user.create",
+    ]
+    assert auth_service.find_user(copy, "rev@lab.example") is not None
+    copy.close()
+
+
+def test_snapshot_refuses_to_overwrite_a_file(cli_db, tmp_path, capsys):
+    target = tmp_path / "copy.db"
+    target.write_text("keep me")
+
+    assert cli.main(["snapshot", "--to", str(target)]) == 1
+
+    assert target.read_text() == "keep me"
+    assert "already exists" in capsys.readouterr().err
+
+
+def test_snapshot_of_a_tampered_log_reports_the_broken_chain(cli_db, tmp_path, capsys):
+    cli.main(["create-user", "--email", EMAIL, "--role", "admin"])
+    with cli_db() as db:
+        db.execute(text("UPDATE audit_log SET actor_email = 'someone-else' WHERE seq = 1"))
+        db.commit()
+    capsys.readouterr()
+
+    assert cli.main(["snapshot", "--to", str(tmp_path / "copy.db")]) == 2
+    assert "BROKEN at seq 1" in capsys.readouterr().out
+
+
+def test_a_snapshot_taken_during_writes_has_an_intact_chain(cli_db, tmp_path):
+    stop = threading.Event()
+
+    def keep_writing() -> None:
+        index = 0
+        while not stop.is_set():
+            with cli_db() as db:
+                audit_service.record(db, audit_service.CLI_ACTOR, "test.write", details={"index": index})
+                db.commit()
+            index += 1
+
+    writer = threading.Thread(target=keep_writing)
+    writer.start()
+    try:
+        time.sleep(0.2)
+        with cli_db() as db:
+            create_snapshot(db.get_bind(), tmp_path / "copy.db")
+    finally:
+        stop.set()
+        writer.join()
+
+    copy = sessionmaker(bind=make_engine(f"sqlite:///{tmp_path / 'copy.db'}"))()
+    report = audit_service.verify_chain(copy)
+    copy.close()
+    assert report.problem is None
+    assert report.checked > 0

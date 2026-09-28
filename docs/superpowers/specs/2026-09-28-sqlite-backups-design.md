@@ -40,7 +40,7 @@ Rejected alternatives:
 
 ### `python -m app.cli snapshot --to <path>`
 
-- Copies the live database to `<path>` with SQLite's backup API, inside a transaction that holds the same write lock as every request (`BEGIN IMMEDIATE`). No write can land halfway through the copy.
+- Copies the live database to `<path>` with SQLite's backup API in a single step, which holds a read lock for the whole copy, so no write can commit halfway and the copy is one point in time. It uses its own plain connection: a backup from a connection that holds a write transaction (every engine connection starts with `BEGIN IMMEDIATE`) never runs.
 - Refuses to overwrite an existing file and exits `1`.
 - Then runs the audit chain check against the copy. Output and exit codes match `verify-audit`: `0` intact, `2` broken. Checking the copy, not the live file, is what proves that the file about to be uploaded is sound.
 

@@ -5,7 +5,7 @@
 **Goal:** Every hour, an audit-verified copy of the pilot database is encrypted and stored off-site in the EU, a short local history is kept, and a tested restore brings it back.
 
 **Architecture:**
-- A new CLI command `snapshot` copies the live database with SQLite's backup API while holding the same write lock as a request, then verifies the audit chain in the copy.
+- A new CLI command `snapshot` copies the live database with SQLite's backup API in one step (a read lock for the whole copy), then verifies the audit chain in the copy. Executing showed that copying under the engine's `BEGIN IMMEDIATE` hangs: `sqlite3_backup_step` returns `SQLITE_LOCKED` when its own connection holds a write transaction, and Python retries forever. `app/db/snapshot.py` therefore uses a plain connection.
 - A `backup` Compose service runs one cycle every hour: snapshot, `restic backup` over SFTP, retention, local pruning, a daily `restic check` and a heartbeat.
 - `restore.sh` puts a verified copy back in place.
 

@@ -3,20 +3,23 @@ they make to a user is written to the audit log with the actor "cli".
 
     python -m app.cli create-user --email ann@lab.example --role admin
     python -m app.cli verify-audit
+    python -m app.cli snapshot --to /backups/triage.db
 """
 
 import argparse
 import sys
 from collections.abc import Callable
+from pathlib import Path
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.audit import service as audit
 from app.audit.service import CLI_ACTOR
 from app.auth import service as auth_service
 from app.auth.roles import Role
 from app.db.models import UserORM
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, make_engine
+from app.db.snapshot import create_snapshot
 
 
 def _existing_user(db: Session, email: str) -> UserORM | None:
@@ -89,8 +92,7 @@ def issue_token(db: Session, args: argparse.Namespace) -> int:
     return 0
 
 
-def verify_audit(db: Session, _args: argparse.Namespace) -> int:
-    report = audit.verify_chain(db)
+def _report_chain(report: audit.ChainReport) -> int:
     if report.problem is not None:
         print(f"Audit log BROKEN at seq {report.problem_seq}: {report.problem}")
         print(f"The {report.checked} entries before it are intact.")
@@ -102,6 +104,21 @@ def verify_audit(db: Session, _args: argparse.Namespace) -> int:
     return 0
 
 
+def verify_audit(db: Session, _args: argparse.Namespace) -> int:
+    return _report_chain(audit.verify_chain(db))
+
+
+def snapshot(db: Session, args: argparse.Namespace) -> int:
+    target = Path(args.to)
+    if target.exists():
+        print(f"{target} already exists; a snapshot never overwrites a file.", file=sys.stderr)
+        return 1
+    create_snapshot(db.get_bind(), target)
+    # The copy, not the live file, is what gets uploaded, so the copy is what is checked.
+    with sessionmaker(bind=make_engine(f"sqlite:///{target}"))() as copy:
+        return _report_chain(audit.verify_chain(copy))
+
+
 COMMANDS: dict[str, Callable[[Session, argparse.Namespace], int]] = {
     "create-user": create_user,
     "disable-user": disable_user,
@@ -109,6 +126,7 @@ COMMANDS: dict[str, Callable[[Session, argparse.Namespace], int]] = {
     "reset-password": reset_password,
     "issue-token": issue_token,
     "verify-audit": verify_audit,
+    "snapshot": snapshot,
 }
 
 
@@ -121,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("disable-user", "reset-mfa", "reset-password", "issue-token"):
         commands.add_parser(name).add_argument("--email", required=True)
     commands.add_parser("verify-audit")
+    commands.add_parser("snapshot").add_argument("--to", required=True)
     args = parser.parse_args(argv)
 
     with SessionLocal() as db:
