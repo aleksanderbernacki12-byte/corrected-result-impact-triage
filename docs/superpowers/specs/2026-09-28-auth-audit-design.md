@@ -46,7 +46,9 @@ Sessions are rows in the database, not JWTs, so they can be revoked immediately 
 - Migrations use batch mode (`render_as_batch=True`), because SQLite does not support `ALTER` fully.
 - A test runs `alembic check` against the ORM models and fails if they differ. No one can change a model without writing a migration.
 
-### New tables (`0002_auth_audit`)
+### New tables (`0002_audit_log`, `0003_users_sessions`)
+
+The audit table comes first, so each migration lands together with the code that uses it.
 
 `users`
 - `id` (primary key)
@@ -57,7 +59,8 @@ Sessions are rows in the database, not JWTs, so they can be revoked immediately 
 - `totp_enabled`: boolean
 - `totp_last_used_step`: integer, nullable; used to refuse reuse of a code
 - `must_change_password`: boolean
-- `failed_login_count`: integer
+- `failed_password_count`: integer
+- `failed_totp_count`: integer
 - `locked_until`: nullable timestamp
 - `created_at`
 - `disabled_at`: nullable timestamp
@@ -89,8 +92,8 @@ Users are never deleted, only disabled, so audit rows never point at a user who 
 ### Flow
 
 1. `POST /api/auth/login` with email and password. On success it returns a new session with `mfa_verified=false`. Such a session can only be used for the 2FA endpoints and for changing the password.
-2. If `totp_enabled=false`: `POST /api/auth/mfa/enroll` returns a provisioning URI, which the frontend shows as a QR code. `POST /api/auth/mfa/confirm` with a valid code sets `totp_enabled=true` and marks the session `mfa_verified=true`.
-3. Otherwise: `POST /api/auth/mfa` with the 6-digit code marks the session `mfa_verified=true`.
+2. If `totp_enabled=false`: `POST /api/auth/mfa/enroll` returns a provisioning URI and the secret, which the frontend shows as a QR code and as a key to type in. Calling it again before the first code is confirmed returns the same secret, so reloading the page keeps the QR code the user already scanned.
+3. `POST /api/auth/mfa` with the 6-digit code marks the session `mfa_verified=true`. The first valid code after enrollment also sets `totp_enabled=true`. A wrong code returns `422`, a locked account `429`.
 4. If `must_change_password` is set, every route except `POST /api/auth/password`, `POST /api/auth/logout` and `GET /api/auth/me` returns `403` with the reason `password_change_required` until the password is changed. The new password must be at least 12 characters.
 5. `POST /api/auth/logout` revokes the session.
 6. `GET /api/auth/me` returns email, role, `mfa_verified` and `must_change_password`, so the frontend can route to the right step.
@@ -120,6 +123,7 @@ A FastAPI dependency `require_user(role)` protects every route except `/health` 
 - `disable-user --email …`
 - `reset-mfa --email …`: clears the TOTP secret, for a lost phone.
 - `reset-password --email …`: prints a new one-time password.
+- `issue-token --email …`: prints a session token that skips the 2FA step, for scripts such as `scripts/seed_demo_incident.py`. It needs the same shell access as `create-user`, and the user must already have changed their one-time password.
 - `verify-audit` (section 3).
 
 All user commands are written to the audit log with the actor `cli`.
@@ -132,7 +136,7 @@ All user commands are written to the audit log with the actor `cli`.
 - A `401` from the backend clears the cookie and sends the user to `/login`.
 - The UI hides admin-only actions (the import link, the audit page) from a reviewer. The backend still refuses them.
 - Server actions already check the origin, which protects against CSRF.
-- Port 8000 is removed from `docker-compose.yml`, so the backend is only reachable from the frontend container.
+- In `docker-compose.yml`, port 8000 is bound to `127.0.0.1` only, so the backend is not reachable from other machines. The host itself can still reach it, which the seed script needs.
 
 ## 3. Audit log
 
@@ -142,6 +146,8 @@ All user commands are written to the audit log with the actor `cli`.
 - **Changes:** incident or rule created, case import (row count, SHA-256 of the file, chosen timezone), analysis run, export (the filters used).
 - **Reads:** incident, case list (page and filter), single case, results and evidence package. The same page read twice gives two rows.
 - **Denied access:** wrong role or invalid session, with the outcome `denied`.
+- **Rejected imports:** a `422` or `409` from the case import, with the outcome `error`.
+- Not logged: a `404` for an id that does not exist, and `GET /api/auth/me`, which the frontend calls on every page.
 - **Reads of the audit log itself.**
 
 ### Transactions and failure behaviour
@@ -162,12 +168,12 @@ All user commands are written to the audit log with the actor `cli`.
 
 ### IP address
 
-Next.js sends the client IP in `X-Forwarded-For`. The backend trusts that header because port 8000 is closed to the outside and the only caller is the frontend.
+Next.js forwards the `X-Forwarded-For` header it received, and the backend records its last entry. Next.js only fills that header in when the client did not send one, so without a reverse proxy in front that overwrites or appends to it, the recorded IP is whatever the client claims. Known limitation, recorded in the gate report: the IP is only trustworthy behind a reverse proxy.
 
 ### Reading the log
 
 - `GET /api/audit` is admin-only. It is paginated and can be filtered by user, action, target and time range.
-- `GET /api/audit/export` returns the filtered log as CSV.
+- `GET /api/audit/export` returns the filtered log as CSV. A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`, because login emails and case ids reach the file unfiltered and a spreadsheet would run them as formulas.
 - An admin page `/audit` in the frontend shows the log and links to the CSV export.
 
 ## 4. Testing
@@ -214,6 +220,8 @@ A Playwright run of the whole flow: login → 2FA enrollment → password change
 - `TOTP_ENCRYPTION_KEY` (required): a Fernet key. The backend refuses to start without it.
 - `SESSION_COOKIE_SECURE` (frontend): `true` by default, `false` only for local development over plain HTTP.
 - README and `docker-compose.yml` are updated.
+
+SQLite transactions start with `BEGIN IMMEDIATE`, which takes the write lock up front. Every request writes an audit row anyway, and it means two requests can never read the same chain head.
 
 New backend dependencies: `alembic`, `argon2-cffi`, `pyotp`, `cryptography`. New frontend dependency: a QR code renderer.
 
