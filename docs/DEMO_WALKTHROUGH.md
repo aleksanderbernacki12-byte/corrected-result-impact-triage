@@ -11,11 +11,22 @@ laboratory incident or real patients.
 ## Setup (one time)
 
 ```bash
-docker compose up --build
+echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" > .env
+docker compose up --build -d
+docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin
+```
+
+Open **http://127.0.0.1:3000** and sign in with the printed one-time
+password. You scan a QR code with an authenticator app, enter its code, and
+choose your own password. Then seed the demo incident:
+
+```bash
+export TRIAGE_API_TOKEN=$(docker compose exec -T backend python -m app.cli issue-token --email you@lab.example)
 python3 scripts/seed_demo_incident.py http://127.0.0.1:8000 potassium_calibration_demo
 ```
 
-Then open **http://127.0.0.1:3000**. (If you're running the app without
+Then reload **http://127.0.0.1:3000**. Step 12 (import) is only shown to
+admins; a reviewer can do every other step. (If you're running the app without
 Docker, see the main [README](../README.md) for the local dev-server
 instructions — the seed command is the same either way.)
 

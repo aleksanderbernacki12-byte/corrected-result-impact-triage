@@ -1,10 +1,13 @@
 services:
   backend:
     build: ./backend
+    # Loopback only: the frontend reaches the backend over the Compose
+    # network, and the host can still run the seed script.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - DATABASE_URL=sqlite:////app/data/corrected_result_impact_triage.db
+      - TOTP_ENCRYPTION_KEY=${TOTP_ENCRYPTION_KEY:?Set TOTP_ENCRYPTION_KEY in .env (see README)}
     volumes:
       - backend_data:/app/data
 
@@ -14,6 +17,7 @@ services:
       - "3000:3000"
     environment:
       - API_BASE_URL=http://backend:8000
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-true}
     depends_on:
       - backend
 

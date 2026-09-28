@@ -22,16 +22,44 @@ false `IMMATERIAL` and made the CSV export reviewable on its own; Gate 33
 hardened the case import against real laboratory-system exports (see
 [`docs/GATE_33_REPORT.md`](./docs/GATE_33_REPORT.md)). After Gate 33, a case
 import page (`/incidents/{id}/import`) lets a partner upload their CSV from
-the browser and see any row errors as a table.
+the browser and see any row errors as a table. Gate 34 adds sign-in with
+mandatory two-factor authentication, two roles (reviewer, admin) and a
+hash-chained audit log (see [`docs/GATE_34_REPORT.md`](./docs/GATE_34_REPORT.md)).
 
 ## Running the full stack
 
 ### Docker Compose
 
+Create a `.env` file next to `docker-compose.yml` with the key that encrypts
+the two-factor secrets. Keep it safe: without it, nobody can sign in with
+their existing two-factor setup.
+
 ```bash
-docker compose up --build      # http://127.0.0.1:3000 (frontend), http://127.0.0.1:8000 (backend)
+echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" > .env
+```
+
+(If `cryptography` is not installed on the host, run that `python3 -c` with
+`backend/.venv/bin/python` instead.)
+
+```bash
+docker compose up --build -d   # http://127.0.0.1:3000 (frontend); the backend listens on 127.0.0.1:8000 only
+docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin
+```
+
+The backend runs its database migrations each time it starts. A database
+from before migrations existed is detected and upgraded in place.
+
+Open http://127.0.0.1:3000 and sign in once with the printed one-time
+password: you set up two-factor authentication and choose your own password.
+Then seed the demo incident with a token for that admin:
+
+```bash
+export TRIAGE_API_TOKEN=$(docker compose exec -T backend python -m app.cli issue-token --email you@lab.example)
 python3 scripts/seed_demo_incident.py http://127.0.0.1:8000 potassium_calibration_demo
 ```
+
+Set `SESSION_COOKIE_SECURE=false` in `.env` only when serving the frontend
+over plain HTTP on something other than localhost.
 
 `scripts/seed_demo_incident.py` posts a dataset directory's three files to a
 running backend (`incident.json` to `/api/incidents`, every entry of
@@ -54,22 +82,69 @@ container restarts.
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+export TOTP_ENCRYPTION_KEY=$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
+python -m app.db.migrate
+python -m app.cli create-user --email you@lab.example --role admin
 uvicorn app.main:app --reload                # http://127.0.0.1:8000
 
 # frontend (separate shell)
 cd frontend
 npm install
-API_BASE_URL=http://127.0.0.1:8000 npm run dev   # http://127.0.0.1:3000
+SESSION_COOKIE_SECURE=false API_BASE_URL=http://127.0.0.1:8000 npm run dev   # http://127.0.0.1:3000
 ```
 
-Then seed with `python3 scripts/seed_demo_incident.py` as above.
+Keep the same `TOTP_ENCRYPTION_KEY` between runs. Sign in once, then seed
+with `TRIAGE_API_TOKEN=$(python -m app.cli issue-token --email you@lab.example)`
+and `python3 scripts/seed_demo_incident.py` as above.
+
+## Users and audit
+
+Everyone signs in with email, password and a code from an authenticator app.
+Reviewers can read, analyze and export. Admins can also create incidents and
+rules, import cases and read the audit log (`/audit`).
+
+Operator commands (with Docker, prefix them with `docker compose exec backend`):
+
+| Command | Does |
+|---|---|
+| `python -m app.cli create-user --email … --role reviewer\|admin` | Creates a user and prints a one-time password |
+| `python -m app.cli reset-password --email …` | Prints a new one-time password and ends the user's sessions |
+| `python -m app.cli reset-mfa --email …` | Clears two-factor setup (lost phone); set up again at next sign-in |
+| `python -m app.cli disable-user --email …` | Disables the user and ends their sessions |
+| `python -m app.cli issue-token --email …` | Prints a session token for scripts |
+| `python -m app.cli verify-audit` | Checks the audit hash chain and prints the latest hash |
+
+Give a one-time password to its owner in person or over another channel than
+the email address: whoever uses it first sets up the two-factor
+authentication. Five wrong passwords or codes lock the account for 15
+minutes. Sessions end after 30 idle minutes and after 12 hours.
+
+Every sign-in, change, read and denied request is written to the audit log,
+each entry chained to the previous one by SHA-256. `verify-audit` finds a
+changed or deleted entry. To also notice entries removed from the end, save
+the latest hash it prints somewhere off the server, for example in an email
+to the lab.
 
 By default the API stores data in `backend/corrected_result_impact_triage.db`
 (SQLite). Set `DATABASE_URL` to point at Postgres or elsewhere.
 
 ## API surface (Phase 3, extended in Phase 5)
 
+Every route except `/health` and `/api/auth/*` needs
+`Authorization: Bearer <session token>`; the Next.js server adds it from the
+session cookie.
+
 ```text
+POST   /api/auth/login                  # email + password -> session token (second factor still needed)
+POST   /api/auth/mfa/enroll             # QR provisioning URI + secret, until TOTP is set up
+POST   /api/auth/mfa                    # 6-digit code -> session verified
+POST   /api/auth/password               # change password (required after a one-time password)
+POST   /api/auth/logout
+GET    /api/auth/me
+
+GET    /api/audit                       # admin only; paginated, filters: actor_email, action, target_type, target_id, since, until
+GET    /api/audit/export                # admin only; CSV of the filtered log
+
 POST   /api/incidents
 GET    /api/incidents
 GET    /api/incidents/{id}
