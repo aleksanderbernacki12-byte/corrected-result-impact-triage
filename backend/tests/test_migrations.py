@@ -47,3 +47,23 @@ def test_a_database_built_by_create_all_is_stamped_and_keeps_its_rows(tmp_path):
     with engine.connect() as connection:
         assert connection.execute(text("SELECT id FROM historical_rules")).scalar_one() == "RULE-1"
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == head
+
+
+def test_upgrading_from_0003_keeps_existing_cases_uncensored(tmp_path):
+    url = _database_url(tmp_path, "at_0003.db")
+    command.upgrade(alembic_config(url), "0003_users_sessions")
+    engine = make_engine(url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO historical_cases (id, incident_id, patient_ref, timestamp, analyte, original_value, "
+                "unit, instrument_id, historical_output) "
+                "VALUES ('P1', 'INC-1', 'P1', '2026-01-10 10:00:00.000000', 'K', 4.4, 'mmol/L', 'A-7', 'ROUTINE')"
+            )
+        )
+
+    migrate(url)
+
+    with engine.connect() as connection:
+        row = connection.execute(text("SELECT original_value, censoring FROM historical_cases")).one()
+    assert tuple(row) == (4.4, None)

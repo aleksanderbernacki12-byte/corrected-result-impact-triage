@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Annotated, Any, Union
+from typing import Annotated, Any, Literal, Union
 
 from pydantic import BaseModel, Field
 
@@ -38,6 +38,9 @@ class HistoricalCase(BaseModel):
 
     analyte: str
     original_value: float
+    # Set when the lab reported only a limit, e.g. "<2.0": original_value is
+    # then the limit, not a measured value.
+    censoring: Literal["<", "<=", ">", ">="] | None = None
     unit: str
 
     instrument_id: str
@@ -45,6 +48,13 @@ class HistoricalCase(BaseModel):
 
     historical_rule_id: str | None = None
     historical_output: str
+
+    @property
+    def reported_value(self) -> float | str:
+        """The value as the lab reported it: the number, or e.g. '<2.0'."""
+        if self.censoring is None:
+            return self.original_value
+        return f"{self.censoring}{self.original_value}"
 
 
 class HistoricalRule(BaseModel):
@@ -98,7 +108,7 @@ class EvidencePackage(BaseModel):
     case_id: str
     incident_id: str
 
-    original: dict[str, float]
+    original: dict[str, float | str]
     correction_domain: dict[str, Any] | None
     historical_rule: dict[str, Any] | None
     historical_output: str

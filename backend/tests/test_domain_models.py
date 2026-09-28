@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
 
+import pytest
+from pydantic import ValidationError
+
 from app.domain.corrections import RelativeIntervalCorrection
 from app.domain.models import AnalysisResult, HistoricalCase, HistoricalRule, Incident
 from app.domain.enums import MaterialityStatus
@@ -73,3 +76,33 @@ def test_analysis_result_carries_both_materiality_and_audit_fields():
     assert result.status == MaterialityStatus.MATERIAL
     assert result.incident_id == "INC-K-001"
     assert result.witness == {"potassium": 4.7}
+
+
+def _case_with(**overrides) -> HistoricalCase:
+    fields = dict(
+        id="P1",
+        incident_id="INC-1",
+        patient_ref="P1",
+        timestamp=datetime(2026, 1, 10, 10, tzinfo=timezone.utc),
+        analyte="K",
+        original_value=2.0,
+        unit="mmol/L",
+        instrument_id="A-7",
+        historical_output="LOW",
+    )
+    fields.update(overrides)
+    return HistoricalCase(**fields)
+
+
+def test_reported_value_is_the_plain_number_when_not_censored():
+    assert _case_with().reported_value == 2.0
+
+
+def test_reported_value_carries_the_censoring_sign():
+    assert _case_with(censoring="<").reported_value == "<2.0"
+    assert _case_with(censoring=">=", original_value=100.0).reported_value == ">=100.0"
+
+
+def test_only_known_censoring_signs_are_accepted():
+    with pytest.raises(ValidationError):
+        _case_with(censoring="≤")

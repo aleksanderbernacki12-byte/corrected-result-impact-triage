@@ -39,6 +39,7 @@ class HistoricalCaseORM(Base):
 
     analyte: Mapped[str] = mapped_column(String)
     original_value: Mapped[float] = mapped_column(Float)
+    censoring: Mapped[str | None] = mapped_column(String, nullable=True)
     unit: Mapped[str] = mapped_column(String)
 
     instrument_id: Mapped[str] = mapped_column(String)
