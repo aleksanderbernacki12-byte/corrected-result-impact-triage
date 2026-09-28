@@ -1,0 +1,17 @@
+# The only public entry point. TLS_MODE picks a snippet from tls/:
+# acme (Let's Encrypt, default), files (the lab's certificate) or internal
+# (Caddy's local CA, for localhost). reverse_proxy ignores X-Forwarded-For
+# sent by clients and sets it to the connecting address, which is what the
+# audit log records.
+{$SITE_ADDRESS} {
+	import tls/{$TLS_MODE:acme}.caddy
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	reverse_proxy frontend:3000
+}
