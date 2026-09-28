@@ -19,6 +19,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{DB_PATH}"
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
+from app.auth.roles import Role  # noqa: E402
+from app.db.migrate import migrate  # noqa: E402
+from app.db.session import SessionLocal  # noqa: E402
+from scripts.auth_helper import create_signed_in_user  # noqa: E402
 from scripts.gate30_scale_test import cases_to_csv  # noqa: E402
 from scripts.generate_potassium_incident import (  # noqa: E402
     build_incident,
@@ -96,7 +100,13 @@ def run_scale(client: TestClient, scale: int) -> dict:
 
 
 def main() -> None:
+    # The API no longer creates tables on startup, and every route needs a signed-in user.
+    migrate(f"sqlite:///{DB_PATH}")
+    with SessionLocal() as db:
+        token = create_signed_in_user(db, "scale-test@example.invalid", Role.ADMIN)
+        db.commit()
     with TestClient(app) as client:
+        client.headers["Authorization"] = f"Bearer {token}"
         potassium_rule = build_potassium_rule()
         review_rule = build_review_rule()
         client.post("/api/rules", json=potassium_rule.model_dump(mode="json"))

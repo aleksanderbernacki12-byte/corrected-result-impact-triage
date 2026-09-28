@@ -9,21 +9,26 @@ base_url defaults to http://127.0.0.1:8000. dataset_dir is a directory name
 under sample_data/ (default: "" - the original Phase 4 potassium_incident
 dataset at the sample_data/ root); pass "potassium_calibration_demo" for
 the Gate 31 canonical demo dataset instead.
+
+The API needs a signed-in admin. Set TRIAGE_API_TOKEN to the output of
+`python -m app.cli issue-token --email <admin email>` (see README).
 """
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 SAMPLE_DATA_DIR = Path(__file__).resolve().parents[1] / "sample_data"
+TOKEN = os.environ.get("TRIAGE_API_TOKEN", "")
 
 
 def post_json(base_url: str, path: str, payload: dict) -> None:
     body = json.dumps(payload).encode()
     request = urllib.request.Request(
-        f"{base_url}{path}", data=body, headers={"Content-Type": "application/json"}, method="POST"
+        f"{base_url}{path}", data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}"}, method="POST"
     )
     with urllib.request.urlopen(request) as response:
         response.read()
@@ -39,7 +44,7 @@ def post_csv(base_url: str, path: str, csv_path: Path) -> None:
     request = urllib.request.Request(
         f"{base_url}{path}",
         data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "Authorization": f"Bearer {TOKEN}"},
         method="POST",
     )
     try:
@@ -53,6 +58,8 @@ def post_csv(base_url: str, path: str, csv_path: Path) -> None:
 
 
 def main() -> None:
+    if not TOKEN:
+        sys.exit("Set TRIAGE_API_TOKEN to a token from `python -m app.cli issue-token --email <admin email>` (see README).")
     base_url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
     dataset_dir = SAMPLE_DATA_DIR / sys.argv[2] if len(sys.argv) > 2 else SAMPLE_DATA_DIR
 
