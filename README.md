@@ -35,11 +35,8 @@ the two-factor secrets. Keep it safe: without it, nobody can sign in with
 their existing two-factor setup.
 
 ```bash
-echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" > .env
+echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" > .env
 ```
-
-(If `cryptography` is not installed on the host, run that `python3 -c` with
-`backend/.venv/bin/python` instead.)
 
 ```bash
 docker compose up --build -d   # http://127.0.0.1:3000 (frontend); the backend listens on 127.0.0.1:8000 only

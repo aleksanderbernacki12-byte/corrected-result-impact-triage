@@ -11,7 +11,7 @@ laboratory incident or real patients.
 ## Setup (one time)
 
 ```bash
-echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')" > .env
+echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" > .env
 docker compose up --build -d
 docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin
 ```
