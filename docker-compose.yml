@@ -40,7 +40,29 @@ services:
     depends_on:
       - frontend
 
+  backup:
+    build:
+      context: .
+      dockerfile: backup/Dockerfile
+    # No depends_on: `docker compose run backup restore.sh` must not start the backend.
+    environment:
+      - DATABASE_URL=sqlite:////app/data/corrected_result_impact_triage.db
+      - RESTIC_REPOSITORY=${RESTIC_REPOSITORY:?Set RESTIC_REPOSITORY in .env (see README)}
+      - RESTIC_PASSWORD=${RESTIC_PASSWORD:?Set RESTIC_PASSWORD in .env (see README)}
+      - BACKUP_PING_URL=${BACKUP_PING_URL:-}
+      - BACKUP_MAX_AGE_SECONDS=${BACKUP_MAX_AGE_SECONDS:-7200}
+    volumes:
+      # Read-write: SQLite's backup API takes a lock on the live database.
+      - backend_data:/app/data
+      - local_backups:/backups
+      - ./backup/ssh:/ssh:ro
+    healthcheck:
+      test: ["CMD", "python", "/backup/healthcheck.py"]
+      interval: 5m
+      start_period: 10m
+
 volumes:
   backend_data:
   caddy_data:
   caddy_config:
+  local_backups:

@@ -1,0 +1,10 @@
+.git
+frontend
+docs
+sample_data
+backend/.venv
+**/__pycache__
+**/*.db
+.env
+backup/ssh
+proxy/certs

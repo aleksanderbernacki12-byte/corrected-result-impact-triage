@@ -9,3 +9,5 @@ htmlcov/
 .env
 proxy/certs/*
 !proxy/certs/.gitkeep
+backup/ssh/*
+!backup/ssh/.gitkeep
