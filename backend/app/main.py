@@ -1,9 +1,20 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-from app.api import analysis, cases, incidents, rules
+from app.api import analysis, auth, cases, incidents, rules
+from app.auth.totp import get_fernet
 
-app = FastAPI(title="Corrected Result Impact Triage")
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    get_fernet()  # raises without TOTP_ENCRYPTION_KEY, so a misconfigured API never starts
+    yield
+
+
+app = FastAPI(title="Corrected Result Impact Triage", lifespan=lifespan)
+
+app.include_router(auth.router, prefix="/api")
 app.include_router(incidents.router, prefix="/api")
 app.include_router(rules.router, prefix="/api")
 app.include_router(cases.router, prefix="/api")
