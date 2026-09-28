@@ -38,6 +38,15 @@ def _resolve_rule(case: HistoricalCase, rule_registry: dict[str, HistoricalRule]
     return rule_registry.get(case.historical_rule_id)
 
 
+def _censored_reason(case: HistoricalCase) -> str | None:
+    if case.censoring is None:
+        return None
+    return (
+        f"Original value '{case.reported_value}' is censored (below/above a reporting limit); "
+        f"it can't be replayed as an exact value - review manually"
+    )
+
+
 def _unit_mismatch_reason(rule: HistoricalRule, case: HistoricalCase) -> str | None:
     if rule.unit is None and isinstance(rule.definition, (IntervalRule, ThresholdRule)):
         return (
@@ -90,28 +99,29 @@ def analyze_case(
     rule_registry = {rule.id: rule for rule in historical_rules}
     rule = _resolve_rule(case, rule_registry)
 
-    if rule is not None:
+    fail_closed_reason = _censored_reason(case)
+    if fail_closed_reason is None and rule is not None:
         fail_closed_reason = (
             _unit_mismatch_reason(rule, case)
             or _outside_validity_window_reason(rule, case)
             or _undocumented_override_reason(rule, case)
         )
-        if fail_closed_reason is not None:
-            result = MaterialityResult(
-                status=MaterialityStatus.NON_REPLAYABLE,
-                reason=fail_closed_reason,
-                evaluator=DISPATCH_EVALUATOR_NAME,
-                evaluator_version=DISPATCH_EVALUATOR_VERSION,
-            )
-            return AnalysisResult(
-                id=str(uuid4()),
-                incident_id=incident.id,
-                case_id=case.id,
-                historical_rule_id=rule.id,
-                correction_hash=hash_correction(incident.correction),
-                created_at=datetime.now(timezone.utc),
-                **result.model_dump(),
-            )
+    if fail_closed_reason is not None:
+        result = MaterialityResult(
+            status=MaterialityStatus.NON_REPLAYABLE,
+            reason=fail_closed_reason,
+            evaluator=DISPATCH_EVALUATOR_NAME,
+            evaluator_version=DISPATCH_EVALUATOR_VERSION,
+        )
+        return AnalysisResult(
+            id=str(uuid4()),
+            incident_id=incident.id,
+            case_id=case.id,
+            historical_rule_id=rule.id if rule is not None else None,
+            correction_hash=hash_correction(incident.correction),
+            created_at=datetime.now(timezone.utc),
+            **result.model_dump(),
+        )
 
     result = evaluate_materiality(
         historical_decision=rule.definition if rule is not None else None,

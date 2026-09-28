@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
 
-from app.domain.corrections import CategoricalCorrection, IntervalCorrection
+import pytest
+
+from app.domain.corrections import CategoricalCorrection, ExactCorrection, IntervalCorrection, RelativeIntervalCorrection
 from app.domain.enums import MaterialityStatus
 from app.domain.models import HistoricalCase, HistoricalRule, Incident
 from app.domain.rules import IntervalBand, IntervalRule
@@ -130,3 +132,34 @@ def test_hash_correction_is_independent_of_set_iteration_order():
     a = CategoricalCorrection(admissible_categories={"SE", "NO", "DK"})
     b = CategoricalCorrection(admissible_categories={"DK", "NO", "SE"})
     assert hash_correction(a) == hash_correction(b)
+
+
+@pytest.mark.parametrize(
+    "correction",
+    [
+        ExactCorrection(corrected_value=4.0),
+        IntervalCorrection(low=3.9, high=4.2),
+        RelativeIntervalCorrection(subtract_min=0.2, subtract_max=0.5),
+    ],
+)
+def test_a_censored_case_is_never_replayed(correction):
+    # As an exact 4.4 every one of these would be IMMATERIAL ROUTINE.
+    case = _case(original_value=4.4, censoring="<")
+
+    result = analyze_case(case=case, incident=_incident(correction), historical_rules=[_potassium_rule()])
+
+    assert result.status == MaterialityStatus.NON_REPLAYABLE
+    assert "'<4.4' is censored" in result.reason
+    assert "review manually" in result.reason
+    assert result.historical_rule_id == "RULE-K-V3"
+    assert result.evaluator == "analysis_service"
+
+
+def test_a_censored_case_without_a_rule_is_still_reported_as_censored():
+    case = _case(original_value=10.0, censoring=">", historical_rule_id=None)
+
+    result = analyze_case(case=case, incident=_incident(), historical_rules=[_potassium_rule()])
+
+    assert result.status == MaterialityStatus.NON_REPLAYABLE
+    assert "censored" in result.reason
+    assert result.historical_rule_id is None
