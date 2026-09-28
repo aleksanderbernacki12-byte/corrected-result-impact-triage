@@ -13,7 +13,7 @@ const EXPLANATIONS: Record<MaterialityStatus, string> = {
   INDETERMINATE:
     "INDETERMINATE means this engine cannot yet evaluate this case's rule/correction combination. It is not a materiality verdict either way and requires manual review.",
   NON_REPLAYABLE:
-    "NON_REPLAYABLE means the historical decision cannot be faithfully reconstructed (missing rule, unit mismatch, or a rule version that wasn't in effect at the time). No materiality verdict is being made.",
+    "NON_REPLAYABLE means the historical decision cannot be faithfully reconstructed (for example a missing rule, a unit mismatch, a rule version that wasn't in effect at the time, or a censored original value such as <2.0). No materiality verdict is being made.",
 };
 
 export function SafetyNotice({ status }: { status?: MaterialityStatus }) {
