@@ -6,8 +6,6 @@ from app.db import models as _models  # noqa: F401  (registers ORM tables on Bas
 from app.db.migrate import alembic_config, migrate
 from app.db.session import Base, make_engine
 
-PRE_MIGRATION_TABLES = ("incidents", "historical_cases", "historical_rules", "analysis_results")
-
 
 def _database_url(tmp_path, name: str) -> str:
     return f"sqlite:///{tmp_path / name}"
@@ -29,11 +27,12 @@ def test_migrations_match_the_orm_models(tmp_path):
     command.check(alembic_config(url))
 
 
-def test_a_database_built_by_create_all_is_stamped_and_keeps_its_rows(tmp_path):
+def test_a_pre_migration_database_is_stamped_and_keeps_its_rows(tmp_path):
     url = _database_url(tmp_path, "legacy.db")
     engine = make_engine(url)
-    Base.metadata.create_all(engine, tables=[Base.metadata.tables[name] for name in PRE_MIGRATION_TABLES])
+    command.upgrade(alembic_config(url), "0001_baseline")
     with engine.begin() as connection:
+        connection.execute(text("DROP TABLE alembic_version"))
         connection.execute(
             text(
                 "INSERT INTO historical_rules (id, version, valid_from, definition) "
