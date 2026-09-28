@@ -32,3 +32,9 @@ sortedcontainers==2.4.0
 alembic==1.20.0
 Mako==1.4.3
 MarkupSafe==3.0.3
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.1.0
+cffi==2.1.1
+cryptography==50.0.1
+pycparser==3.0
+PyOTP==2.10.0
