@@ -45,6 +45,16 @@ cycle() {
     echo "Backup succeeded: $file"
 }
 
+# At start-up the backend may still be running its migrations. Wait for it
+# (at most five minutes), so the first cycle does not fail and leave the
+# container unhealthy until the next hour; after that, back up regardless.
+waited=0
+until python -c "import urllib.request; urllib.request.urlopen('http://backend:8000/health', timeout=3)" 2>/dev/null \
+    || [ "$waited" -ge 300 ]; do
+    sleep 5
+    waited=$((waited + 5))
+done
+
 while true; do
     cycle || echo "BACKUP FAILED at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     sleep 3600

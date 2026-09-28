@@ -1,3 +1,4 @@
+import sqlite3
 import threading
 import time
 
@@ -205,3 +206,13 @@ def test_a_snapshot_taken_during_writes_has_an_intact_chain(cli_db, tmp_path):
     copy.close()
     assert report.problem is None
     assert report.checked > 0
+
+
+def test_snapshot_never_creates_a_missing_database(tmp_path, monkeypatch):
+    missing = tmp_path / "not-there-yet.db"
+    monkeypatch.setattr(cli, "SessionLocal", sessionmaker(bind=make_engine(f"sqlite:///{missing}")))
+
+    with pytest.raises(sqlite3.OperationalError):
+        cli.main(["snapshot", "--to", str(tmp_path / "copy.db")])
+
+    assert not missing.exists()
