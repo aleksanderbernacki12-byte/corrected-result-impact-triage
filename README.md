@@ -87,6 +87,8 @@ container restarts.
 
 ### Deploying the pilot on a VPS
 
+For the full sequence (ordering, hardening the server, backups, a restore test and lab accounts), follow [`docs/PILOT_DEPLOYMENT_CHECKLIST.md`](./docs/PILOT_DEPLOYMENT_CHECKLIST.md). In short:
+
 1. Point a DNS A (and AAAA) record for your domain, e.g. `pilot.example.se`, at the server.
 2. Open ports 80 and 443 (443 over UDP too, for HTTP/3). Port 80 must stay open: Let's Encrypt checks it, and Caddy uses it to redirect to HTTPS.
 3. Write `.env`:
@@ -94,8 +96,14 @@ container restarts.
        TOTP_ENCRYPTION_KEY=<generate as above; keep a copy off the server>
        SITE_ADDRESS=pilot.example.se
        ACME_EMAIL=you@example.se
+       RESTIC_REPOSITORY=<see Backups>
+       RESTIC_PASSWORD=<see Backups; keep a copy off the server>
+
+   Set up the backup storage first ([Backups](#backups), steps 1–4): Compose refuses to start without the `RESTIC_*` values.
 
 4. `docker compose up -d --build`. Caddy obtains the certificate on the first request and renews it on its own. Then create the first admin as above.
+
+Every service restarts on its own after a crash or a reboot (`docker compose stop` still keeps one stopped), and each service's logs are capped at 50 MB.
 
 `ACME_EMAIL` is required in this mode: Let's Encrypt writes to it before a certificate would expire.
 
@@ -279,6 +287,7 @@ docs/
   GATE_30_REPORT.md       # adversarial validation: false-IMMATERIAL paths found + fixed
   GATE_31_REPORT.md       # pagination, scale re-test, canonical demo, evidence/safety hardening
   DEMO_WALKTHROUGH.md     # guided tour of the canonical demo, no developer assistance needed
+  PILOT_DEPLOYMENT_CHECKLIST.md  # from ordering a server to a running pilot with a tested restore
 
 scripts/
   seed_demo_incident.py   # posts a sample_data/ dataset dir to a running backend and triggers analysis
