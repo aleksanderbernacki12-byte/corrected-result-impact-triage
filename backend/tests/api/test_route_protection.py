@@ -13,6 +13,8 @@ ADMIN_ONLY = {
     ("POST", "/api/incidents"),
     ("POST", "/api/rules"),
     ("POST", "/api/incidents/{incident_id}/cases/import"),
+    ("GET", "/api/audit"),
+    ("GET", "/api/audit/export"),
 }
 
 

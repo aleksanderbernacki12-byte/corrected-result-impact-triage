@@ -45,7 +45,8 @@ WRITE_ROUTES = {
     ("POST", "/api/rules"),
     ("POST", "/api/incidents/{incident_id}/cases/import"),
 }
-AUDIT_ROUTES: set[tuple[str, str]] = set()
+# Covered by tests/api/test_audit_api.py.
+AUDIT_ROUTES = {("GET", "/api/audit"), ("GET", "/api/audit/export")}
 
 
 def _last_seq(session_factory) -> int:
