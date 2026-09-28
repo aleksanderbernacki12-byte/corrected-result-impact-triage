@@ -37,7 +37,8 @@ def build_evidence_package(
 
     resolve_domain = getattr(incident.correction, "resolve_domain", None)
     correction_domain = None
-    if resolve_domain is not None:
+    # A relative correction applied to a reporting limit would look like a real range.
+    if resolve_domain is not None and case.censoring is None:
         lo, hi = resolve_domain(case.original_value)
         correction_domain = {field_name: [lo, hi]}
 
@@ -56,7 +57,7 @@ def build_evidence_package(
     return EvidencePackage(
         case_id=case.id,
         incident_id=incident.id,
-        original={field_name: case.original_value},
+        original={field_name: case.reported_value},
         correction_domain=correction_domain,
         historical_rule=historical_rule,
         historical_output=case.historical_output,
@@ -99,7 +100,7 @@ def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, Evide
             "evaluator": result.evaluator,
             "evaluator_version": result.evaluator_version,
             "case_timestamp": case.timestamp.isoformat(),
-            "original_value": case.original_value,
+            "original_value": case.reported_value,
             "unit": case.unit,
             "correction_domain": json.dumps(evidence.correction_domain) if evidence.correction_domain is not None else "",
             "historical_rule_version": evidence.historical_rule["version"] if evidence.historical_rule is not None else "",

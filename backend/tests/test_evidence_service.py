@@ -2,7 +2,7 @@ import csv
 import io
 from datetime import datetime, timezone
 
-from app.domain.corrections import CategoricalCorrection, IntervalCorrection
+from app.domain.corrections import CategoricalCorrection, IntervalCorrection, RelativeIntervalCorrection
 from app.domain.enums import MaterialityStatus
 from app.domain.models import HistoricalCase, HistoricalRule, Incident
 from app.domain.rules import ConjunctionCondition, ConjunctionRule, IntervalBand, IntervalRule
@@ -268,3 +268,24 @@ def test_export_results_csv_keeps_a_negative_value_a_number():
     row = next(csv.DictReader(io.StringIO(export_results_csv([entry]))))
 
     assert row["original_value"] == "-2.1"
+
+
+def _censored_entry():
+    result = _analysis_result(status=MaterialityStatus.NON_REPLAYABLE, reason="censored", witness=None, evaluator="analysis_service")
+    case = _case().model_copy(update={"original_value": 2.0, "censoring": "<"})
+    incident = _incident(RelativeIntervalCorrection(subtract_min=0.2, subtract_max=0.5))
+    return result, case, build_evidence_package(result=result, case=case, incident=incident, rule=_rule())
+
+
+def test_evidence_for_a_censored_case_shows_the_value_as_reported_and_no_domain():
+    _, _, package = _censored_entry()
+
+    assert package.original == {"potassium": "<2.0"}
+    assert package.correction_domain is None
+
+
+def test_export_writes_a_censored_value_as_reported_with_no_domain():
+    row = next(csv.DictReader(io.StringIO(export_results_csv([_censored_entry()]))))
+
+    assert row["original_value"] == "<2.0"
+    assert row["correction_domain"] == ""
