@@ -2,6 +2,7 @@ import csv
 import io
 import json
 
+from app.csv_safety import spreadsheet_safe
 from app.domain.models import AnalysisResult, EvidencePackage, HistoricalCase, HistoricalRule, Incident
 
 CSV_COLUMNS = [
@@ -84,26 +85,25 @@ def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, Evide
     writer = csv.DictWriter(buffer, fieldnames=CSV_COLUMNS)
     writer.writeheader()
     for result, case, evidence in entries:
-        writer.writerow(
-            {
-                "id": result.id,
-                "incident_id": result.incident_id,
-                "case_id": result.case_id,
-                "historical_rule_id": result.historical_rule_id or "",
-                "correction_hash": result.correction_hash,
-                "created_at": result.created_at.isoformat(),
-                "status": result.status.value,
-                "reason": result.reason,
-                "witness": json.dumps(result.witness) if result.witness is not None else "",
-                "certificate": json.dumps(result.certificate) if result.certificate is not None else "",
-                "evaluator": result.evaluator,
-                "evaluator_version": result.evaluator_version,
-                "case_timestamp": case.timestamp.isoformat(),
-                "original_value": case.original_value,
-                "unit": case.unit,
-                "correction_domain": json.dumps(evidence.correction_domain) if evidence.correction_domain is not None else "",
-                "historical_rule_version": evidence.historical_rule["version"] if evidence.historical_rule is not None else "",
-                "historical_output": case.historical_output,
-            }
-        )
+        row = {
+            "id": result.id,
+            "incident_id": result.incident_id,
+            "case_id": result.case_id,
+            "historical_rule_id": result.historical_rule_id or "",
+            "correction_hash": result.correction_hash,
+            "created_at": result.created_at.isoformat(),
+            "status": result.status.value,
+            "reason": result.reason,
+            "witness": json.dumps(result.witness) if result.witness is not None else "",
+            "certificate": json.dumps(result.certificate) if result.certificate is not None else "",
+            "evaluator": result.evaluator,
+            "evaluator_version": result.evaluator_version,
+            "case_timestamp": case.timestamp.isoformat(),
+            "original_value": case.original_value,
+            "unit": case.unit,
+            "correction_domain": json.dumps(evidence.correction_domain) if evidence.correction_domain is not None else "",
+            "historical_rule_version": evidence.historical_rule["version"] if evidence.historical_rule is not None else "",
+            "historical_output": case.historical_output,
+        }
+        writer.writerow({column: spreadsheet_safe(value) for column, value in row.items()})
     return buffer.getvalue()

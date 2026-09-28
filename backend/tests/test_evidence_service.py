@@ -244,3 +244,27 @@ def test_export_results_csv_row_is_readable_without_the_app():
     assert row["historical_rule_version"] == "3"
     assert row["correction_domain"] == '{"potassium": [4.7, 5.0]}'
     assert row["case_timestamp"] == "2026-01-10T10:12:00+00:00"
+
+
+def test_export_results_csv_defuses_text_a_spreadsheet_would_run_as_a_formula():
+    # case_id, unit and historical_output come straight from the lab's own
+    # import file, so a crafted export row must not become a live formula.
+    result = _analysis_result(case_id='=HYPERLINK("http://evil","x")')
+    case = _case().model_copy(update={"id": result.case_id, "unit": "@SUM(A1)", "historical_output": "+cmd"})
+    entry = (result, case, build_evidence_package(result=result, case=case, incident=_incident(), rule=_rule()))
+
+    row = next(csv.DictReader(io.StringIO(export_results_csv([entry]))))
+
+    assert row["case_id"] == '\'=HYPERLINK("http://evil","x")'
+    assert row["unit"] == "'@SUM(A1)"
+    assert row["historical_output"] == "'+cmd"
+
+
+def test_export_results_csv_keeps_a_negative_value_a_number():
+    result = _analysis_result()
+    case = _case().model_copy(update={"original_value": -2.1})
+    entry = (result, case, build_evidence_package(result=result, case=case, incident=_incident(), rule=_rule()))
+
+    row = next(csv.DictReader(io.StringIO(export_results_csv([entry]))))
+
+    assert row["original_value"] == "-2.1"

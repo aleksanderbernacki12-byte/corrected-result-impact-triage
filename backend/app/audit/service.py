@@ -8,6 +8,7 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
 from app.audit.chain import GENESIS_HASH, hash_entry
+from app.csv_safety import spreadsheet_safe
 from app.db.models import AuditLogORM
 
 
@@ -169,16 +170,6 @@ CSV_COLUMNS = [
     "prev_hash",
     "hash",
 ]
-_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
-
-
-def _spreadsheet_safe(value: object) -> str:
-    text = "" if value is None else str(value)
-    # Login emails and case ids reach this file unfiltered, and a spreadsheet
-    # runs a cell that starts with one of these as a formula.
-    return "'" + text if text.startswith(_FORMULA_PREFIXES) else text
-
-
 def export_csv(entries: list[AuditLogORM]) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -186,7 +177,7 @@ def export_csv(entries: list[AuditLogORM]) -> str:
     for entry in entries:
         writer.writerow(
             [
-                _spreadsheet_safe(value)
+                spreadsheet_safe(value)
                 for value in (
                     entry.seq,
                     entry.occurred_at.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),

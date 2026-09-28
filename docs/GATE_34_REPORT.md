@@ -100,7 +100,7 @@ Screenshots are in `~/.playwright-mcp/` on the machine that ran the gate, not in
 - **Lockout as denial of service.** Anyone who knows a user's email can keep that account locked with five wrong passwords every 15 minutes.
 - **One-time passwords.** Whoever uses a one-time password first enrolls the second factor, so it must reach its owner over a separate channel (README).
 - **Page-level refusals are not audited.** A reviewer who opens `/audit` or an import page gets a 404 from the frontend before any backend call, so there is no `access.denied` entry. No data is read. A direct backend call is refused and audited.
-- **Results CSV export.** The existing results export (`/results/export`) does not defuse spreadsheet formulas, unlike the new audit export. This gap predates this gate and is a follow-up.
+- ~~**Results CSV export.** The existing results export (`/results/export`) does not defuse spreadsheet formulas, unlike the new audit export. This gap predates this gate and is a follow-up.~~ Fixed afterwards: both exports use `app/csv_safety.spreadsheet_safe`, which prefixes text only, so a negative value such as `-2.1` stays a number.
 - **Old databases.** Databases from before per-incident case ids (`0bf2451`) are still not migrated. The README's instruction to delete and re-seed them stands; `migrate` would stamp them as the current baseline.
 
 ## 7. Verdict
