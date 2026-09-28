@@ -30,23 +30,29 @@ hash-chained audit log (see [`docs/GATE_34_REPORT.md`](./docs/GATE_34_REPORT.md)
 
 ### Docker Compose
 
-Create a `.env` file next to `docker-compose.yml` with the key that encrypts
-the two-factor secrets. Keep it safe: without it, nobody can sign in with
-their existing two-factor setup.
+Create a `.env` file next to `docker-compose.yml`. `TOTP_ENCRYPTION_KEY`
+encrypts the two-factor secrets; keep it safe: without it, nobody can sign in
+with their existing two-factor setup. `SITE_ADDRESS` and `TLS_MODE` configure
+the HTTPS proxy (Caddy), here for your own machine; for a server, see
+[Deploying the pilot on a VPS](#deploying-the-pilot-on-a-vps).
 
 ```bash
-echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" > .env
+cat > .env <<EOF
+TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+SITE_ADDRESS=localhost
+TLS_MODE=internal
+EOF
 ```
 
 ```bash
-docker compose up --build -d   # http://127.0.0.1:3000 (frontend); the backend listens on 127.0.0.1:8000 only
+docker compose up --build -d   # https://localhost (the only public port); the backend listens on 127.0.0.1:8000 only
 docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin
 ```
 
 The backend runs its database migrations each time it starts. A database
 from before migrations existed is detected and upgraded in place.
 
-Open http://127.0.0.1:3000 and sign in once with the printed one-time
+Open https://localhost and sign in once with the printed one-time
 password: you set up two-factor authentication and choose your own password.
 Then seed the demo incident with a token for that admin:
 
@@ -55,8 +61,10 @@ export TRIAGE_API_TOKEN=$(docker compose exec -T backend python -m app.cli issue
 python3 scripts/seed_demo_incident.py http://127.0.0.1:8000 potassium_calibration_demo
 ```
 
-Set `SESSION_COOKIE_SECURE=false` in `.env` only when serving the frontend
-over plain HTTP on something other than localhost.
+`TLS_MODE=internal` uses a certificate from Caddy's own local authority, so the browser warns once. To trust it on macOS instead:
+
+    docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt caddy-local-root.crt
+    sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain caddy-local-root.crt
 
 `scripts/seed_demo_incident.py` posts a dataset directory's three files to a
 running backend (`incident.json` to `/api/incidents`, every entry of
@@ -71,6 +79,24 @@ the Gate 31 canonical 1,000-case demo used in
 The backend's SQLite file lives in a named Docker volume
 (`backend_data`), so data survives `docker compose down` (without `-v`) and
 container restarts.
+
+### Deploying the pilot on a VPS
+
+1. Point a DNS A (and AAAA) record for your domain, e.g. `pilot.example.se`, at the server.
+2. Open ports 80 and 443 (443 over UDP too, for HTTP/3). Port 80 must stay open: Let's Encrypt checks it, and Caddy uses it to redirect to HTTPS.
+3. Write `.env`:
+
+       TOTP_ENCRYPTION_KEY=<generate as above; keep a copy off the server>
+       SITE_ADDRESS=pilot.example.se
+       ACME_EMAIL=you@example.se
+
+4. `docker compose up -d --build`. Caddy obtains the certificate on the first request and renews it on its own. Then create the first admin as above.
+
+`ACME_EMAIL` is required in this mode: Let's Encrypt writes to it before a certificate would expire.
+
+**Inside a lab's network** (not reachable from the internet), use the lab's certificate instead: put the certificate chain in `proxy/certs/cert.pem` and its key in `proxy/certs/key.pem`, and set `TLS_MODE=files` and `SITE_ADDRESS` to the host name the certificate is issued for.
+
+Only Caddy is reachable from outside. It ignores `X-Forwarded-For` sent by clients and sets it to the connecting address, so the IP in the audit log is the client's real one. That holds as long as nothing else sits in front of Caddy. A CDN or load balancer in front would need `trusted_proxies` configured.
 
 ### Without Docker (local development)
 

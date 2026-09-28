@@ -94,7 +94,7 @@ Screenshots are in `~/.playwright-mcp/` on the machine that ran the gate, not in
 
 ## 6. Known limitations (not fixed)
 
-- **The recorded IP is only trustworthy behind a reverse proxy.** Next.js sets `X-Forwarded-For` only when the client did not send one (`??=` in `base-server.js`). Without a reverse proxy that overwrites or appends to the header, a client can put any address in the log. In the dry run, the log correctly showed the browser's address (`192.168.65.1`, Docker Desktop's host gateway) and, for direct `curl` calls, the Compose gateway (`172.20.0.1`).
+- ~~**The recorded IP is only trustworthy behind a reverse proxy.**~~ Resolved afterwards for the Compose stack: Caddy is now the only public entry and overwrites `X-Forwarded-For`. In the dry run, a request with `X-Forwarded-For: 6.6.6.6` through Caddy was recorded with the real address, while the same request sent straight to the frontend inside the network was recorded as spoofed. Local development without Docker (`next dev`) still takes the header on trust.
 - **The chain detects changes but cannot prevent them.** Entries removed from the end are only noticed if the latest hash printed by `verify-audit` was saved elsewhere. Someone with write access to the database can also rewrite the chain from any point onward; the saved hash is the only defence against that too.
 - **SQLite only.** On Postgres, the chain would need an explicit lock, because `BEGIN IMMEDIATE` is SQLite syntax.
 - **Lockout as denial of service.** Anyone who knows a user's email can keep that account locked with five wrong passwords every 15 minutes.
@@ -107,4 +107,4 @@ Screenshots are in `~/.playwright-mcp/` on the machine that ran the gate, not in
 
 ### `READY_FOR_PARTNER_PILOT`
 
-Every request that touches data is tied to a signed-in person with a role and leaves one audit entry, and the entries detect later edits. Before real partner data goes in, a reverse proxy with TLS must sit in front of the frontend. It serves `Secure` cookies over HTTPS and makes the audit IP trustworthy.
+Every request that touches data is tied to a signed-in person with a role and leaves one audit entry, and the entries detect later edits. The Compose stack now puts a Caddy proxy with TLS in front of the frontend (see the README's deployment section). Deploy it with a real domain or the lab's certificate before real partner data goes in.

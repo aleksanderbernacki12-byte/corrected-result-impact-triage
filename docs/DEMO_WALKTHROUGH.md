@@ -11,12 +11,16 @@ laboratory incident or real patients.
 ## Setup (one time)
 
 ```bash
-echo "TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')" > .env
+cat > .env <<EOF
+TOTP_ENCRYPTION_KEY=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
+SITE_ADDRESS=localhost
+TLS_MODE=internal
+EOF
 docker compose up --build -d
 docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin
 ```
 
-Open **http://127.0.0.1:3000** and sign in with the printed one-time
+Open **https://localhost** and sign in with the printed one-time
 password. You scan a QR code with an authenticator app, enter its code, and
 choose your own password. Then seed the demo incident:
 
@@ -25,7 +29,7 @@ export TRIAGE_API_TOKEN=$(docker compose exec -T backend python -m app.cli issue
 python3 scripts/seed_demo_incident.py http://127.0.0.1:8000 potassium_calibration_demo
 ```
 
-Then reload **http://127.0.0.1:3000**. Step 12 (import) is only shown to
+Then reload **https://localhost**. Step 12 (import) is only shown to
 admins; a reviewer can do every other step. (If you're running the app without
 Docker, see the main [README](../README.md) for the local dev-server
 instructions — the seed command is the same either way.)
@@ -39,7 +43,7 @@ changed a historical decision?), not a clinical one.
 
 ## 1. Open the incident
 
-Go to **http://127.0.0.1:3000** and click into **"Potassium Calibration Demo
+Go to **https://localhost** and click into **"Potassium Calibration Demo
 (Synthetic)"**, or navigate directly to
 `/incidents/POTASSIUM-CALIBRATION-DEMO`.
 
