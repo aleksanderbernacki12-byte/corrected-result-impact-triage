@@ -13,13 +13,34 @@ services:
 
   frontend:
     build: ./frontend
-    ports:
-      - "3000:3000"
+    # No published port: only the proxy reaches it.
     environment:
       - API_BASE_URL=http://backend:8000
-      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-true}
     depends_on:
       - backend
 
+  proxy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - SITE_ADDRESS=${SITE_ADDRESS:?Set SITE_ADDRESS in .env (see README)}
+      - TLS_MODE=${TLS_MODE:-acme}
+      - ACME_EMAIL=${ACME_EMAIL:-}
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./proxy/tls:/etc/caddy/tls:ro
+      - ./proxy/certs:/certs:ro
+      # Certificates and ACME account survive restarts, so they are not
+      # requested again (Let's Encrypt rate-limits repeat requests).
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+
 volumes:
   backend_data:
+  caddy_data:
+  caddy_config:
