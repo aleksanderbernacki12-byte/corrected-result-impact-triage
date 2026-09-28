@@ -25,7 +25,7 @@ Out of scope:
 - `HistoricalCase.censoring: Literal["<", "<=", ">", ">="] | None = None`.
 - `original_value` keeps the number. `<2.0` is stored as `censoring="<"`, `original_value=2.0`.
 - A nullable `censoring` column on `historical_cases`, added by Alembic migration `0004_case_censoring`. Existing rows get `NULL` and behave exactly as before.
-- Cases created through the JSON API accept the same optional field.
+- The case API returns the field next to `original_value`. (Cases are only created through CSV import.)
 
 ## Import
 

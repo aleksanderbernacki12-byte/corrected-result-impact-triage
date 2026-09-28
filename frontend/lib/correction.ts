@@ -24,7 +24,8 @@ export function resolveCorrectionDomain(correction: Correction, originalValue: n
   }
 }
 
-// Mirrors HistoricalCase.reported_value: "<2" when the lab only reported a limit.
+// The sign plus the number, e.g. "<2" when the lab only reported a limit. JS drops
+// a trailing ".0" that HistoricalCase.reported_value keeps ("<2.0"); same value.
 export function formatCaseValue(historicalCase: Pick<HistoricalCase, "original_value" | "censoring">): string {
   return `${historicalCase.censoring ?? ""}${historicalCase.original_value}`;
 }

@@ -1,5 +1,6 @@
 import csv
 import io
+import math
 import re
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -22,7 +23,7 @@ REQUIRED_COLUMNS = [
 _PLAIN_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
 _DECIMAL_COMMA_NUMBER = re.compile(r"[+-]?\d+,\d+")
 # Longest sign first, so "<=2" isn't read as "<" followed by "=2".
-_CENSORING = re.compile(r"(<=|>=|<|>|≤|≥)\s*(.*)", re.DOTALL)
+_CENSORING = re.compile(r"(<=|>=|<|>|≤|≥) *(.*)")
 _CENSORING_SIGNS = {"≤": "<=", "≥": ">="}
 
 
@@ -58,7 +59,10 @@ def _parse_value(raw: str, decimal_comma_allowed: bool) -> tuple[str | None, flo
         number = number.replace(",", ".")
     if not _PLAIN_NUMBER.fullmatch(number):
         return f"original_value '{raw}' is not a plain decimal number"
-    return censoring, float(number)
+    value = float(number)
+    if not math.isfinite(value):
+        return f"original_value '{raw}' is too large to be a finite number"
+    return censoring, value
 
 
 def _localize(naive: datetime, zone: ZoneInfo) -> datetime | None:

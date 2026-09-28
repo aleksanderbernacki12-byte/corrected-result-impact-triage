@@ -111,9 +111,17 @@ def test_uncensored_values_have_no_censoring():
     assert cases[0].censoring is None
 
 
-@pytest.mark.parametrize("raw", ["<", "<abc", "<<2", "<=>2", ">nan", "<1e"])
+@pytest.mark.parametrize("raw", ["<", "<abc", "<<2", "<=>2", ">nan", "<1e", "<\t2"])
 def test_a_sign_without_a_plain_number_is_rejected(raw):
     with pytest.raises(CaseImportError) as error:
         parse_cases_csv(_csv(f"P001,2026-01-10T10:10:00Z,K,{raw},mmol/L,ANALYZER-7,M1,RULE-K-V3,LOW"), incident=_incident())
 
     assert f"original_value '{raw}' is not a plain decimal number" in error.value.errors[0]
+
+
+@pytest.mark.parametrize("raw", ["1e999", "<1e999", "-1e999"])
+def test_a_value_too_large_for_a_finite_number_is_rejected(raw):
+    with pytest.raises(CaseImportError) as error:
+        parse_cases_csv(_csv(f"P001,2026-01-10T10:10:00Z,K,{raw},mmol/L,ANALYZER-7,M1,RULE-K-V3,LOW"), incident=_incident())
+
+    assert f"original_value '{raw}' is too large to be a finite number" in error.value.errors[0]
