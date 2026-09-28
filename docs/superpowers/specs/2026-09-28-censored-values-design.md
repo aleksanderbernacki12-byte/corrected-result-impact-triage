@@ -44,7 +44,7 @@ Out of scope:
 - A single formatter renders a case value as written, e.g. `<2.0`, and is used everywhere a value is shown.
 - Case table and case detail: `<2.0 mmol/L`. The correction domain shows `—` for a censored case, because a relative correction computed from the limit value would look like a real range.
 - Evidence package: `original` is `{field: "<2.0"}` for a censored case, and `correction_domain` is `null`.
-- Results CSV: `original_value` is `<2.0` and `correction_domain` is empty. Spreadsheet formula protection is unaffected, since `<` and `>` are not formula triggers.
+- Results CSV: `original_value` is `<2.0` and `correction_domain` is empty. (Changed afterwards: `original_value` stays numeric, `2.0`, and the sign goes in a separate `censoring` column, so a script can read the column as numbers.) Spreadsheet formula protection is unaffected, since `<` and `>` are not formula triggers.
 
 ## Demo walkthrough
 

@@ -20,6 +20,7 @@ CSV_COLUMNS = [
     "evaluator_version",
     "case_timestamp",
     "original_value",
+    "censoring",
     "unit",
     "correction_domain",
     "historical_rule_version",
@@ -100,7 +101,9 @@ def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, Evide
             "evaluator": result.evaluator,
             "evaluator_version": result.evaluator_version,
             "case_timestamp": case.timestamp.isoformat(),
-            "original_value": case.reported_value,
+            # Numeric even when censored, so scripts can read the column as numbers.
+            "original_value": case.original_value,
+            "censoring": case.censoring or "",
             "unit": case.unit,
             "correction_domain": json.dumps(evidence.correction_domain) if evidence.correction_domain is not None else "",
             "historical_rule_version": evidence.historical_rule["version"] if evidence.historical_rule is not None else "",

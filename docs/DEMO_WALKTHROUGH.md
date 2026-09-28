@@ -178,8 +178,9 @@ exactly those 262. It holds one row per case (its latest result), ordered by
 case id, so the counts match the Dashboard even after you re-run analysis in
 step 3; the full per-run history stays on each case's Audit history.
 
-Each row carries the case's inputs as well as the verdict: original value,
-unit, case timestamp, correction domain, historical rule id and version,
+Each row carries the case's inputs as well as the verdict: original value
+(always a number; a censored value's `<` or `>` sits in the `censoring`
+column), unit, case timestamp, correction domain, historical rule id and version,
 historical output, then status, reason, witness/certificate (as JSON),
 evaluator and correction hash. All timestamps are UTC with an explicit
 offset. Someone reviewing the file later doesn't need the running app to

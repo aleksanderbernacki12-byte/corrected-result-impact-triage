@@ -204,6 +204,7 @@ def test_export_results_csv_has_a_header_row_with_every_field():
         "evaluator_version",
         "case_timestamp",
         "original_value",
+        "censoring",
         "unit",
         "correction_domain",
         "historical_rule_version",
@@ -284,8 +285,15 @@ def test_evidence_for_a_censored_case_shows_the_value_as_reported_and_no_domain(
     assert package.correction_domain is None
 
 
-def test_export_writes_a_censored_value_as_reported_with_no_domain():
+def test_export_keeps_a_censored_value_numeric_with_its_sign_in_its_own_column():
+    # A script reading original_value as a number mustn't break on "<2.0".
     row = next(csv.DictReader(io.StringIO(export_results_csv([_censored_entry()]))))
 
-    assert row["original_value"] == "<2.0"
+    assert (row["original_value"], row["censoring"]) == ("2.0", "<")
     assert row["correction_domain"] == ""
+
+
+def test_export_leaves_censoring_blank_for_an_exact_value():
+    row = next(csv.DictReader(io.StringIO(export_results_csv([_export_entry(_analysis_result())]))))
+
+    assert (row["original_value"], row["censoring"]) == ("5.2", "")
