@@ -103,6 +103,8 @@ container restarts.
 
 Only Caddy is reachable from outside. It ignores `X-Forwarded-For` sent by clients and sets it to the connecting address, so the IP in the audit log is the client's real one. That holds as long as nothing else sits in front of Caddy. A CDN or load balancer in front would need `trusted_proxies` configured.
 
+Every page carries a strict Content Security Policy, set by the frontend's proxy with a fresh nonce per request: only the app's own scripts run, and pages can't send data or forms to another origin. A browser extension that injects scripts may be blocked by it; that is expected.
+
 ### Backups
 
 The `backup` service runs every hour. It copies the database in one step under a read lock, so the copy is one point in time, checks the copy's audit chain, and only then uploads it with restic: encrypted on the server, to storage in the EU. A copy whose audit chain is broken is never uploaded. Retention: 24 hourly, 7 daily, 4 weekly, 6 monthly. The newest 24 copies also stay on the server in the `local_backups` volume, and `restic check` verifies the repository once a day.
