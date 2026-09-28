@@ -1,5 +1,17 @@
+# Every service comes back after a reboot or a crash; `docker compose stop`
+# still keeps it stopped (the restore relies on that). Logs are rotated so they
+# can't fill the disk.
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
   backend:
+    <<: *service-defaults
     build: ./backend
     # Loopback only: the frontend reaches the backend over the Compose
     # network, and the host can still run the seed script.
@@ -12,6 +24,7 @@ services:
       - backend_data:/app/data
 
   frontend:
+    <<: *service-defaults
     build: ./frontend
     # No published port: only the proxy reaches it.
     environment:
@@ -20,6 +33,7 @@ services:
       - backend
 
   proxy:
+    <<: *service-defaults
     image: caddy:2
     ports:
       - "80:80"
@@ -41,6 +55,7 @@ services:
       - frontend
 
   backup:
+    <<: *service-defaults
     build:
       context: .
       dockerfile: backup/Dockerfile
