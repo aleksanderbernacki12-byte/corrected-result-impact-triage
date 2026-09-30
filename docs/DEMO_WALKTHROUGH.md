@@ -124,7 +124,7 @@ Click case **P0017** (or any row on the Material-filtered list). You'll see,
 without needing to read any source code:
 
 - **Original value / unit**: 6.27 mmol/L
-- **Correction domain**: potassium: [5.77, 6.07]
+- **Correction domain**: [5.77, 6.07] mmol/L
 - **Historical rule**: RULE-K-DEMO-V3 (v3) — the rule's *version* is shown,
   not just its name
 - **Historical output**: CRITICAL
@@ -150,7 +150,7 @@ decision would have flipped.
 Click **← Back to case list**, switch the filter to **Immaterial**, and open
 case **P0001**. Same layout, different verdict:
 
-- **Original value**: 3.27 mmol/L, **Correction domain**: [2.77, 3.07]
+- **Original value**: 3.27 mmol/L, **Correction domain**: [2.77, 3.07] mmol/L
 - **Reason**: "All admissible corrected values in [2.77, 3.07] remain
   classified as 'LOW'"
 - **Immateriality certificate**: `{"domain": [2.77, 3.07], "label": "LOW"}`

@@ -9,8 +9,10 @@ import { formatCaseValue, roundForDisplay } from "@/lib/correction";
 import { formatUtcTimestamp } from "@/lib/utils";
 import type { AnalysisResult, EvidencePackage, HistoricalCase, RuleDefinition } from "@/lib/types";
 
-function formatDomainValue(value: unknown): unknown {
-  return typeof value === "number" ? roundForDisplay(value) : Array.isArray(value) ? value.map(formatDomainValue) : value;
+function formatDomainRange(range: unknown): string {
+  return Array.isArray(range)
+    ? `[${range.map((bound) => (typeof bound === "number" ? roundForDisplay(bound) : String(bound))).join(", ")}]`
+    : String(range);
 }
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -60,8 +62,10 @@ export function CaseDetail({ caseRecord, evidence, auditHistory }: CaseDetailPro
               label="Correction domain"
               value={
                 evidence?.correction_domain
-                  ? Object.entries(evidence.correction_domain)
-                      .map(([field, range]) => `${field}: ${JSON.stringify(formatDomainValue(range))}`)
+                  ? // The key is the rule's field, or the incident's analyte when the rule is missing,
+                    // so it would name the same analyte two ways across cases.
+                    Object.values(evidence.correction_domain)
+                      .map((range) => `${formatDomainRange(range)} ${caseRecord.unit}`)
                       .join(", ")
                   : "—"
               }
