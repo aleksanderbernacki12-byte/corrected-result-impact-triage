@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+from typing import Any
 
 from app.csv_safety import spreadsheet_safe
 from app.domain.models import AnalysisResult, EvidencePackage, HistoricalCase, HistoricalRule, Incident
@@ -74,6 +75,23 @@ def build_evidence_package(
     )
 
 
+def _json_cell(value: Any) -> str:
+    return json.dumps(_without_float_noise(value)) if value is not None else ""
+
+
+def _without_float_noise(value: Any) -> Any:
+    # Relative corrections subtract in binary floating point (6.27 - 0.2 is
+    # 6.069999999999999); 12 significant digits drops that noise and keeps
+    # every digit a lab actually reports.
+    if isinstance(value, float):
+        return float(f"{value:.12g}")
+    if isinstance(value, list):
+        return [_without_float_noise(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _without_float_noise(item) for key, item in value.items()}
+    return value
+
+
 def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, EvidencePackage]]) -> str:
     """CSV export of analysis results (PROJECT_CONTEXT.md section 23, Phase
     6). witness/certificate/correction_domain are nested objects, so they're
@@ -96,8 +114,8 @@ def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, Evide
             "created_at": result.created_at.isoformat(),
             "status": result.status.value,
             "reason": result.reason,
-            "witness": json.dumps(result.witness) if result.witness is not None else "",
-            "certificate": json.dumps(result.certificate) if result.certificate is not None else "",
+            "witness": _json_cell(result.witness),
+            "certificate": _json_cell(result.certificate),
             "evaluator": result.evaluator,
             "evaluator_version": result.evaluator_version,
             "case_timestamp": case.timestamp.isoformat(),
@@ -105,7 +123,7 @@ def export_results_csv(entries: list[tuple[AnalysisResult, HistoricalCase, Evide
             "original_value": case.original_value,
             "censoring": case.censoring or "",
             "unit": case.unit,
-            "correction_domain": json.dumps(evidence.correction_domain) if evidence.correction_domain is not None else "",
+            "correction_domain": _json_cell(evidence.correction_domain),
             "historical_rule_version": evidence.historical_rule["version"] if evidence.historical_rule is not None else "",
             "historical_output": case.historical_output,
         }

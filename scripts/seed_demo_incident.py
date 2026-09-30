@@ -80,7 +80,7 @@ def main() -> None:
     print("Running analysis...")
     post_json(base_url, f"/api/incidents/{incident_id}/analyze", {})
 
-    print(f"Done. Open http://127.0.0.1:3000/incidents/{incident_id}")
+    print(f"Done. Reload the app and open /incidents/{incident_id} (https://localhost under Docker Compose).")
 
 
 if __name__ == "__main__":

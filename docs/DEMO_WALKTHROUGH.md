@@ -22,6 +22,14 @@ docker compose up --build -d
 docker compose exec backend python -m app.cli create-user --email you@lab.example --role admin
 ```
 
+If you'll show the demo over a screen share, trust Caddy's local certificate
+first so the browser doesn't open on a certificate warning (macOS):
+
+```bash
+docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt caddy-local-root.crt
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain caddy-local-root.crt
+```
+
 Open **https://localhost** and sign in with the printed one-time
 password. You scan a QR code with an authenticator app, enter its code, and
 choose your own password. Then seed the demo incident:

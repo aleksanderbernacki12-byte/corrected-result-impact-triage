@@ -297,3 +297,16 @@ def test_export_leaves_censoring_blank_for_an_exact_value():
     row = next(csv.DictReader(io.StringIO(export_results_csv([_export_entry(_analysis_result())]))))
 
     assert (row["original_value"], row["censoring"]) == ("5.2", "")
+
+
+def test_export_writes_a_relative_domain_without_float_noise():
+    # 6.27 - 0.2 is 6.069999999999999 in binary floating point; a reviewer
+    # opening the file in Excel should see the 6.07 the Case Detail page shows.
+    result = _analysis_result()
+    case = _case().model_copy(update={"original_value": 6.27})
+    incident = _incident(RelativeIntervalCorrection(subtract_min=0.2, subtract_max=0.5))
+    entry = (result, case, build_evidence_package(result=result, case=case, incident=incident, rule=_rule()))
+
+    row = next(csv.DictReader(io.StringIO(export_results_csv([entry]))))
+
+    assert row["correction_domain"] == '{"potassium": [5.77, 6.07]}'
