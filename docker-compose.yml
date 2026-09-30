@@ -13,6 +13,10 @@ services:
   backend:
     <<: *service-defaults
     build: ./backend
+    # Fixed image names, so images built elsewhere and loaded with `docker load`
+    # are found whatever the directory is called (offline install, see
+    # docs/PILOT_DEPLOYMENT_CHECKLIST.md).
+    image: triage-backend
     # Loopback only: the frontend reaches the backend over the Compose
     # network, and the host can still run the seed script.
     ports:
@@ -26,6 +30,7 @@ services:
   frontend:
     <<: *service-defaults
     build: ./frontend
+    image: triage-frontend
     # No published port: only the proxy reaches it.
     environment:
       - API_BASE_URL=http://backend:8000
@@ -59,6 +64,7 @@ services:
     build:
       context: .
       dockerfile: backup/Dockerfile
+    image: triage-backup
     # No depends_on: `docker compose run backup restore.sh` must not start the backend.
     environment:
       - DATABASE_URL=sqlite:////app/data/corrected_result_impact_triage.db
