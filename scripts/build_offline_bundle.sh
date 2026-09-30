@@ -8,7 +8,9 @@
 #
 #     scripts/build_offline_bundle.sh pilot-1
 #
-# Needs Docker and internet access on this machine only.
+# Needs Docker and internet access on this machine only. On a Mac with Apple
+# silicon, turn on "Use Rosetta for x86_64/amd64 emulation" in Docker Desktop:
+# under the default QEMU emulation `next build` crashes with a segfault.
 set -euo pipefail
 
 ref="${1:?usage: scripts/build_offline_bundle.sh <git tag, e.g. pilot-1>}"
@@ -48,7 +50,7 @@ for image in $images; do
 done
 
 for image in $images; do
-  architecture="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")"
+  architecture="$(docker image inspect --platform "$platform" --format '{{.Os}}/{{.Architecture}}' "$image")"
   if [ "$architecture" != "$platform" ]; then
     echo "$image is $architecture, expected $platform" >&2
     exit 1
@@ -56,8 +58,9 @@ for image in $images; do
 done
 
 echo "Saving images..."
+# --platform: pulled images can hold several platforms; ship only the server's.
 # shellcheck disable=SC2086 # one argument per image
-docker save $images | gzip > "$out_dir/triage-images-$ref.tar.gz"
+docker save --platform "$platform" $images | gzip > "$out_dir/triage-images-$ref.tar.gz"
 
 cd "$out_dir"
 shasum -a 256 "triage-$ref.tar.gz" "triage-images-$ref.tar.gz" > SHA256SUMS

@@ -37,19 +37,22 @@ Show the demo only after the NDA is signed; before that, talk about the problem,
 - [ ] A Linux server or VM (x86-64) with **Docker Engine and the Compose plugin v2**. Size: 2 vCPU, 4 GB RAM (building the frontend needs the memory) and 20 GB disk.
 - [ ] A **host name** in the lab's DNS, e.g. `triage.lab.example`, and a **certificate** for it from the lab's own CA: the chain as `cert.pem` and the key as `key.pem`.
 - [ ] **Network:** inbound TCP 443 (and 80, which only redirects to HTTPS) from the users' workstations. No inbound access from the internet is needed.
-- [ ] **Internet access** is needed only while building the images (base images, Python and npm packages, fonts). If the server has none, build on a machine that does and move the images over. Build in the same unpacked `triage/` directory as on the server (2.2), because Docker names the images after the directory. The build machine needs a `.env` too, but any values will do: nothing from it is built into the images.
-
-      docker compose build && docker pull caddy:2
-      docker save -o triage-images.tar $(docker compose config --images)
-      # on the server:
-      docker load -i triage-images.tar && docker compose up -d --no-build
-
-  At runtime the app makes no outbound connections, except to backup storage if you choose an off-server repository (2.3).
+- [ ] **No internet access is needed.** The developer delivers the images ready-built (2.2). At runtime the app makes no outbound connections, except to backup storage if you choose an off-server repository (2.3).
 - [ ] **Clock synchronised** (NTP). Two-factor codes depend on it.
 
 ### 2.2 The code
 
-- [ ] The developer delivers a tagged version as an archive, e.g. `triage-pilot-1.tar.gz`, made with `git archive --format=tar.gz --prefix=triage/ pilot-1`. Unpack it on the server; every command below runs in that directory.
+- [ ] The developer delivers a tagged version as three files, built with `scripts/build_offline_bundle.sh pilot-1`:
+  - `triage-pilot-1.tar.gz`: the code and configuration;
+  - `triage-images-pilot-1.tar.gz`: every Docker image, built for x86-64;
+  - `SHA256SUMS`: checksums, so you can check that nothing was damaged or changed on the way.
+- [ ] Copy them to the server and install:
+
+      sha256sum -c SHA256SUMS
+      tar -xzf triage-pilot-1.tar.gz
+      docker load -i triage-images-pilot-1.tar.gz
+
+  Every command below runs in the unpacked `triage/` directory.
 - [ ] Put the certificate in `proxy/certs/cert.pem` and `proxy/certs/key.pem`.
 
 ### 2.3 Backups
@@ -76,7 +79,7 @@ Either way, `docker compose ps` shows `backup` as `healthy` when the last succes
 
 ### 2.5 Start and check
 
-- [ ] `docker compose up -d --build`.
+- [ ] `docker compose up -d --no-build`. (`--no-build` uses the delivered images, so nothing is downloaded.)
 - [ ] `https://triage.lab.example` shows the sign-in page, and the browser trusts the certificate. `http://` redirects to `https://`.
 - [ ] `curl -sI https://triage.lab.example/login` shows `strict-transport-security` and `content-security-policy`.
 - [ ] `docker compose ps` lists four services. `backup` becomes `healthy` within about 10 minutes.
@@ -112,7 +115,7 @@ The restore checks the copy's audit chain before changing anything, and keeps th
 
 ### 2.10 Running it
 
-- **Update:** the developer delivers a new archive (`pilot-N`). Check that `backup` is `healthy`, unpack the archive over the existing directory (keep `.env`, `proxy/certs/` and `backup/ssh/`), then run `docker compose up -d --build`. Database migrations run when the backend starts.
+- **Update:** the developer delivers a new version (`pilot-N`) as in 2.2. Check that `backup` is `healthy`, run `sha256sum -c SHA256SUMS`, unpack the code over the existing directory (the archive holds no `.env`, certificates or SSH keys, so the lab's own are kept), `docker load` the images, then run `docker compose up -d --no-build`. Database migrations run when the backend starts.
 - **Weekly:** `docker compose ps` shows everything up and `backup` healthy; take a look at the audit log.
 - **Disk:** logs are capped at 50 MB per service. The rest is the database and the 24 newest local copies.
 - **End of the pilot:** export what the pilot plan says to keep (results CSV, audit log CSV), then remove everything:
